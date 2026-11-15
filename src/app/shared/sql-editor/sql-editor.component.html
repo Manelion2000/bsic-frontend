@@ -1,0 +1,14 @@
+<section class="sql-workspace" [class.expanded]="expanded" [class.read-only]="readOnly" [class.disabled]="isDisabled" [attr.aria-label]="label">
+  <div class="sql-toolbar" role="group" aria-label="Outils SQL">
+    <span class="sql-language">SQL · Oracle</span>
+    <div class="sql-tools">
+      <button type="button" *ngIf="!readOnly" [disabled]="isDisabled || !characterCount" (click)="formatSql()" title="Mettre en forme le SQL (Ctrl + Maj + F)">Formater SQL</button>
+      <button type="button" [disabled]="isDisabled" (click)="search()" title="Rechercher dans le SQL (Ctrl + F)">Rechercher</button>
+      <button type="button" [disabled]="isDisabled" [attr.aria-pressed]="wrapLines" (click)="toggleWrap()">Retour à la ligne</button>
+      <button type="button" [disabled]="isDisabled" [attr.aria-pressed]="expanded" (click)="toggleExpanded()">{{expanded ? 'Réduire' : 'Agrandir'}}</button>
+    </div>
+  </div>
+  <div #editorHost class="sql-editor-host"></div>
+  <div class="sql-status"><span>{{lineCount}} ligne(s) · {{characterCount | number}} / {{maxLength | number}} caractères</span><span>{{readOnly ? 'Lecture seule' : 'Tab : indenter · Échap puis Tab : quitter · Ctrl + Z : annuler'}}</span></div>
+</section>
+<p class="sql-error" role="alert" *ngIf="editorError">{{editorError}}</p>

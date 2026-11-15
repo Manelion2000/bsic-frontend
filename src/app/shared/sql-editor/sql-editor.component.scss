@@ -1,0 +1,16 @@
+:host { display: block; min-width: 0; }
+.sql-workspace { min-width: 0; border: 1px solid #cbd9e4; border-radius: 10px; overflow: hidden; background: #fbfcfe; }
+.sql-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .6rem; padding: .6rem .75rem; background: #eff5f8; border-bottom: 1px solid #dce5ed; }
+.sql-language { color: #35516a; font-size: .8rem; font-weight: 600; white-space: nowrap; }
+.sql-tools { display: flex; flex-wrap: wrap; gap: .35rem; }
+.sql-tools button { border: 1px solid #c5d4df; border-radius: 5px; padding: .35rem .6rem; font: inherit; font-size: .77rem; color: #234760; background: #fff; cursor: pointer; }
+.sql-tools button:hover, .sql-tools button[aria-pressed=true] { color: #006955; background: #dfefe9; border-color: #91bcac; }
+.sql-tools button:focus-visible { outline: 2px solid #087865; outline-offset: 2px; }
+.sql-tools button:disabled { opacity: .55; cursor: default; }
+.sql-editor-host { height: min(55dvh, 34rem); min-height: 20rem; resize: vertical; overflow: auto; }
+.read-only .sql-editor-host { height: min(50dvh, 30rem); }
+.expanded .sql-editor-host { height: 75dvh; min-height: 20rem; }
+.sql-status { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .3rem 1rem; border-top: 1px solid #dce5ed; padding: .4rem .75rem; color: #617185; font-size: .72rem; line-height: 1.5; }
+.disabled { opacity: .7; }
+.sql-error { margin: .5rem 0 0; font-size: .83rem; color: #a13427; }
+@media (max-width: 680px) { .sql-editor-host { min-height: 16rem; height: 50dvh; } .sql-toolbar { align-items: flex-start; } .sql-tools { gap: .3rem; } .sql-status { font-size: .69rem; } }

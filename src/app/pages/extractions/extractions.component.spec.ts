@@ -1,6 +1,7 @@
 import { ComponentFixture,TestBed,fakeAsync,tick } from '@angular/core/testing';
 import { NgForm } from '@angular/forms';
 import { of,Subject,throwError } from 'rxjs';
+import { EditorView } from '@codemirror/view';
 import { ExtractionsComponent } from './extractions.component';
 import { ExtractionsService,ExtractionConfiguration,ExtractionDetail,OracleDetail } from '../../services/extractions.service';
 
@@ -56,7 +57,7 @@ describe('ExtractionsComponent',()=>{
     const f=fixture();const c=f.componentInstance;c.openRequest('d');c.begin('executer');c.essai.executeLe='2026-10-11T00:00:00';c.essai.referenceVerification='TICKET';const wait=new Subject<ExtractionDetail>();api.execute.and.returnValue(wait);c.submitAction(form());c.submitAction(form());expect(api.execute).toHaveBeenCalledTimes(1);expect(api.execute.calls.mostRecent().args[1].version).toBe(3);expect(api.execute.calls.mostRecent().args[1].referenceVerification).toBe('TICKET');expect(c.busy).toBeTrue();wait.next({...d,fiche:{...d.fiche,etat:'TERMINEE',version:4}});expect(c.action).toBe('');expect(c.requestDetail!.fiche.etat).toBe('TERMINEE');
   });
   it('rend le SQL comme texte et utilise une édition figée pour le téléchargement',fakeAsync(()=>{
-    const f=fixture();const c=f.componentInstance;api.query.and.returnValue(of({...q,sqlTexte:'SELECT \'<script>alert(1)</script>\' FROM dual'}));c.openQuery('q');f.detectChanges();expect(f.nativeElement.querySelector('pre').textContent).toContain('<script>');expect(f.nativeElement.querySelector('script')).toBeNull();const create=spyOn(URL,'createObjectURL').and.returnValue('blob:sql');const revoke=spyOn(URL,'revokeObjectURL');const click=spyOn(HTMLAnchorElement.prototype,'click');c.downloadSql('SELECT 1 FROM dual','EXT-TEST',1);expect(create).toHaveBeenCalled();expect(click).toHaveBeenCalled();tick(1000);expect(revoke).toHaveBeenCalledWith('blob:sql');
+    const f=fixture();const c=f.componentInstance;api.query.and.returnValue(of({...q,sqlTexte:'SELECT \'<script>alert(1)</script>\' FROM dual'}));c.openQuery('q');f.detectChanges();expect(f.nativeElement.querySelector('.cm-content').textContent).toContain('<script>');expect(f.nativeElement.querySelector('script')).toBeNull();const create=spyOn(URL,'createObjectURL').and.returnValue('blob:sql');const revoke=spyOn(URL,'revokeObjectURL');const click=spyOn(HTMLAnchorElement.prototype,'click');c.downloadSql('SELECT 1 FROM dual','EXT-TEST',1);expect(create).toHaveBeenCalled();expect(click).toHaveBeenCalled();tick(1000);expect(revoke).toHaveBeenCalledWith('blob:sql');
   }));
   it('efface les contenus et ferme la fiche lors d’un refus du serveur',()=>{
     const f=fixture();const c=f.componentInstance;c.openQuery('q');c.editQuery();api.saveQuery.and.returnValue(throwError(()=>({status:403})));c.save(form());expect(c.config).toBeUndefined();expect(c.queryPage).toBeUndefined();expect(c.requestPage).toBeUndefined();expect(c.queryDetail).toBeUndefined();expect(c.dialog.nativeElement.open).toBeFalse();
@@ -68,7 +69,8 @@ describe('ExtractionsComponent',()=>{
     const info=f.nativeElement.querySelector('details');expect(info.open).toBeFalse();expect(f.nativeElement.querySelector('[name="queryReason"]').required).toBeFalse();
     const submit=f.nativeElement.querySelector('.dialog-actions .btn--primary');submit.click();tick();expect(api.saveQuery).not.toHaveBeenCalled();
     const set=(name:string,value:string)=>{const input=f.nativeElement.querySelector('[name="'+name+'"]');input.value=value;input.dispatchEvent(new Event('input'));input.dispatchEvent(new Event('change'));};
-    set('queryTitle','Opérations par jour');set('queryGoal','Extraire les opérations pour le contrôle');set('queryValidationDate',c.localDate());set('queryDepartment','dep');set('sqlText','SELECT :jour FROM dual');f.detectChanges();tick();submit.click();tick();
+    set('queryTitle','Opérations par jour');set('queryGoal','Extraire les opérations pour le contrôle');set('queryValidationDate',c.localDate());set('queryDepartment','dep');
+    const sql=EditorView.findFromDOM(f.nativeElement.querySelector('[name="sqlText"] .cm-editor'))!;sql.dispatch({changes:{from:0,insert:'SELECT :jour FROM dual'}});f.detectChanges();tick();submit.click();tick();
     expect(api.saveQuery).toHaveBeenCalledTimes(1);expect(api.saveQuery.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({titre:'Opérations par jour',dateValidation:c.localDate(),departementId:'dep',sqlTexte:'SELECT :jour FROM dual',parametres:[],motif:''}));
     expect(api.test).not.toHaveBeenCalled();expect(api.queryAction).not.toHaveBeenCalled();
   }));

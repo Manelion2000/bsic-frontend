@@ -4,11 +4,15 @@ import { FormsModule, NgForm } from '@angular/forms';
 import { Observable, Subscription } from 'rxjs';
 import { ExtractionsService, ExtractionConfiguration, ExtractionDetail, ExtractionEcriture, ExtractionLigne, ExtractionPage, OracleDetail, OracleEcriture, OracleEssai, OracleLigne } from '../../services/extractions.service';
 import { extractErrorMessage } from '../../shared/error.utils';
+import { SqlEditorComponent, SQL_MAX_LENGTH } from '../../shared/sql-editor/sql-editor.component';
 
 type Action='prendre'|'executer'|'archiver'|'restaurer'|'annuler'|'';
-@Component({selector:'app-extractions',standalone:true,imports:[CommonModule,FormsModule],templateUrl:'./extractions.component.html',styleUrl:'./extractions.component.scss'})
+@Component({selector:'app-extractions',standalone:true,imports:[CommonModule,FormsModule,SqlEditorComponent],templateUrl:'./extractions.component.html',styleUrl:'./extractions.component.scss'})
 export class ExtractionsComponent implements OnInit,OnDestroy {
   private api=inject(ExtractionsService);
+  readonly sqlMaxLength=SQL_MAX_LENGTH;
+  sqlPanels=new Set<string>();
+  onSqlToggle(id:string,event:Event){if((event.target as HTMLDetailsElement).open)this.sqlPanels.add(id);else this.sqlPanels.delete(id);}
   @ViewChild('detailDialog',{static:true}) dialog!:ElementRef<HTMLDialogElement>;
   config?:ExtractionConfiguration; tab:'demandes'|'bibliotheque'='demandes'; loading=false; opening=false; busy=false; error=''; dialogError=''; message='';
   requestPage?:ExtractionPage<ExtractionLigne>; queryPage?:ExtractionPage<OracleLigne>;
@@ -75,7 +79,7 @@ export class ExtractionsComponent implements OnInit,OnDestroy {
   downloadSql(sql:string,title:string,edition:number){const fileName=title.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z0-9._-]+/g,'-').replace(/^[.-]+|[.-]+$/g,'').slice(0,80)||'requete';const url=URL.createObjectURL(new Blob([sql],{type:'text/plain;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=`${fileName}-edition-${edition}.sql`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
   label(value:string){const labels:Record<string,string>={NOUVELLE:'Nouvelle',EN_COURS:'En cours',TERMINEE:'Terminée',ANNULEE:'Annulée',SUCCES:'Réussie',ECHEC:'Échec',PRISE_EN_CHARGE:'Prise en charge',EXECUTION_SUCCES:'Exécution réussie',EXECUTION_ECHEC:'Exécution en échec',CREATION:'Création',ANNULATION:'Annulation',RECETTE:'Recette',PRODUCTION:'Production',SECOURS:'Secours',AUTRE:'Autre'};return labels[value]||value;}
   close(){if(this.busy)return;this.dialog?.nativeElement.close();this.reset();}
-  private reset(){this.detailSub?.unsubscribe();this.choicesSub?.unsubscribe();this.requestDetail=undefined;this.queryDetail=undefined;this.requestDraft=undefined;this.queryDraft=undefined;this.action='';this.dialogError='';this.opening=false;this.choicesLoading=false;this.choices=[];}
+  private reset(){this.detailSub?.unsubscribe();this.choicesSub?.unsubscribe();this.requestDetail=undefined;this.queryDetail=undefined;this.requestDraft=undefined;this.queryDraft=undefined;this.action='';this.dialogError='';this.opening=false;this.choicesLoading=false;this.choices=[];this.sqlPanels.clear();}
   private show(){this.dialog.nativeElement.showModal();}
   localDate(d=new Date()){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
   private localDateTime(d:Date){return `${this.localDate(d)}T${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}:${String(d.getSeconds()).padStart(2,'0')}`;}
