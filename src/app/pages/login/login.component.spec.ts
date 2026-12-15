@@ -1,6 +1,6 @@
 import { convertToParamMap, ActivatedRoute, Router } from '@angular/router';
 import { NgForm } from '@angular/forms';
-import { Subject, of } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { AuthService, BaJWTTokenDto } from '../../services/auth.service';
 import { LoginComponent } from './login.component';
 
@@ -49,6 +49,27 @@ describe('LoginComponent authentication flow', () => {
     auth.storeToken.and.returnValue(true);
     login.submit(form);
     expect(router.navigateByUrl).toHaveBeenCalledWith('/users');
+  });
+
+  it('signale le délai sans réessayer ni consommer une session', () => {
+    const login = component();
+    login.form = { username: 'agent-local', password: 'test-only' };
+    auth.login.and.returnValue(throwError(() => ({status: 429})));
+    login.submit(form);
+    expect(auth.login).toHaveBeenCalledTimes(1);
+    expect(login.message).toContain('cinq minutes');
+    expect(login.loading).toBeFalse();
+    expect(auth.storeToken).not.toHaveBeenCalled();
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+  });
+
+  it('rappelle quel identifiant utiliser après un refus', () => {
+    const login = component();
+    login.form = { username: 'agent-local', password: 'test-only' };
+    auth.login.and.returnValue(throwError(() => ({status: 401})));
+    login.submit(form);
+    expect(login.message).toContain('identifiant fourni avec le code');
+    expect(login.message).not.toContain('test-only');
   });
 
   it('prevents duplicate submissions while a request is pending', () => {

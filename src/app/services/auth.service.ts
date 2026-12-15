@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
+import { HANDLE_ERROR_LOCALLY } from './error.interceptor';
 import { Observable } from 'rxjs';
 import { API_BASE_URL } from './api.config';
 
@@ -35,7 +36,9 @@ export class AuthService {
   constructor(private http: HttpClient) {}
 
   login(payload: BaLoginDto): Observable<BaJWTTokenDto> {
-    return this.http.post<BaJWTTokenDto>(this.baseUrl, { ...payload, username: payload.username?.trim() });
+    return this.http.post<BaJWTTokenDto>(this.baseUrl, { ...payload, username: payload.username?.trim() }, {
+      context: new HttpContext().set(HANDLE_ERROR_LOCALLY, true)
+    });
   }
 
   logout(): Observable<void> {

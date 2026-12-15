@@ -54,6 +54,14 @@ export class LoginComponent {
       },
       error: (err) => {
         this.loading = false;
+        if (err?.status === 429) {
+          this.message = 'Trop de tentatives. Attendez cinq minutes avant de réessayer. Cette tentative n’a pas vérifié votre mot de passe.';
+          return;
+        }
+        if (err?.status === 401) {
+          this.message = 'Connexion refusée. Vérifiez votre identifiant et votre mot de passe. Pour un accès temporaire, utilisez l’identifiant fourni avec le code.';
+          return;
+        }
         this.message = extractErrorMessage(err, 'Erreur lors de la connexion.');
       }
     });

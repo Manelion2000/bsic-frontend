@@ -14,7 +14,7 @@ describe('ExtractionsService',()=>{
     api.query('q/a+b').subscribe();http.expectOne('/api/extractions/requetes/q%2Fa%2Bb').flush({});
   });
   it('transmet la version pour la prise en charge et le résultat',()=>{
-    const d:any={fiche:{id:'d',version:7}};api.take(d,'q','Traitement').subscribe();const take=http.expectOne('/api/extractions/demandes/d/prendre');expect(take.request.body).toEqual({version:7,requeteId:'q',motif:'Traitement'});take.flush({});
+    const d:any={fiche:{id:'d',version:7}};api.take(d,'q','Traitement',2).subscribe();const take=http.expectOne('/api/extractions/demandes/d/prendre');expect(take.request.body).toEqual({version:7,requeteId:'q',motif:'Traitement',edition:2});take.flush({});
     const input:any={version:7,resultat:'SUCCES',executeLe:'2026-10-11T12:00:00Z'};api.execute(d,input).subscribe();const execute=http.expectOne('/api/extractions/demandes/d/executions');expect(execute.request.method).toBe('POST');expect(execute.request.body).toEqual(input);execute.flush({});
   });
   it('redirige une route privée selon les capacités réellement retournées par le serveur',async()=>{

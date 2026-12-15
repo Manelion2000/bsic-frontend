@@ -23,7 +23,11 @@ export class FeatureService {
   load(): Observable<AppFeatures> {
     if (!this.loadRequest) {
       this.loadRequest = this.http.get<AppFeatures>(`${API_BASE_URL}/public/features`).pipe(
-        catchError(() => of({ habilitations: false })),
+        catchError(() => {
+          // Une panne temporaire ne doit pas figer les fonctionnalités pour toute la session.
+          this.loadRequest = undefined;
+          return of({ habilitations: false });
+        }),
         tap((features) => this.featuresState.set(features)),
         shareReplay(1)
       );

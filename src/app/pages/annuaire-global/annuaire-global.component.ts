@@ -2,13 +2,16 @@ import { Component, ElementRef, OnInit, OnDestroy, ViewChild } from '@angular/co
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Subject, Subscription, debounceTime, forkJoin } from 'rxjs';
+import { Observable, Subject, Subscription, debounceTime, timeout } from 'rxjs';
 import { AnnuaireService, BaAgenceDto, BaAnnuaireAgentDto, BaAnnuaireDepartementDto, BaDepartementDto, BaServiceDto } from '../../services/annuaire.service';
 import { UsersService } from '../../services/users.service';
 import { isAdministrator } from '../../services/administrator.guard';
 import { DirectoryNavComponent } from '../../shared/directory-nav.component';
 import { directoryMatches, directoryFunction, directoryInitials, directoryEmail, directoryTelephone } from '../../shared/directory.utils';
 import { extractErrorMessage } from '../../shared/error.utils';
+
+const filterLabels = { departments: 'Département', services: 'Service', branches: 'Agence' };
+type DirectoryFilter = keyof typeof filterLabels;
 
 interface DirectoryContact extends BaAnnuaireAgentDto { departementId?: string; departementNom: string; key: number; }
 
@@ -20,7 +23,9 @@ export class AnnuaireGlobalComponent implements OnInit, OnDestroy {
   departements: BaDepartementDto[] = []; services: BaServiceDto[] = []; agences: BaAgenceDto[] = [];
   filters={departementId:'',serviceId:'',agenceId:''}; searchTerm=''; functionFilter='';
   view:'cards'|'list'='cards'; sort:'name'|'department'='name'; pageIndex=0; pageSize=12;
-  message=''; refsError=''; feedback=''; loading=false; refsLoading=false; isPublicView=false; hasSearched=false; canManage=false;
+  message=''; feedback=''; loading=false; isPublicView=false; hasSearched=false; canManage=false;
+  readonly pendingFilters = new Set<DirectoryFilter>();
+  readonly failedFilters = new Set<DirectoryFilter>();
   selected?: DirectoryContact;
   functionLabel=directoryFunction; initials=directoryInitials; emailLink=directoryEmail; phoneLink=directoryTelephone;
   private subscriptions=new Subscription(); private listSub?:Subscription; private searches=new Subject<void>();
@@ -33,21 +38,51 @@ export class AnnuaireGlobalComponent implements OnInit, OnDestroy {
     this.loadRefs();
     this.subscriptions.add(this.route.queryParamMap.subscribe(params=>{
       this.filters={departementId:params.get('departementId')||'',serviceId:params.get('serviceId')||'',agenceId:params.get('agenceId')||''};
-      if(!this.isPublicView||this.hasActiveCriteria)this.load();
+      this.load();
     }));
   }
   ngOnDestroy(){this.subscriptions.unsubscribe();this.listSub?.unsubscribe();}
-  loadRefs(){
-    this.refsLoading=true;this.refsError='';
-    this.subscriptions.add(forkJoin({
-      departments:this.isPublicView?this.api.getPublicDepartements():this.api.getDepartements(),
-      services:this.isPublicView?this.api.getPublicServices():this.api.getServices(),
-      branches:this.isPublicView?this.api.getPublicAgences():this.api.getAgences()
-    }).subscribe({next:refs=>{
-      const order=(a:{nom?:string},b:{nom?:string})=>(a.nom||'').localeCompare(b.nom||'','fr');
-      this.departements=(refs.departments||[]).sort(order);this.services=(refs.services||[]).sort(order);this.agences=(refs.branches||[]).sort(order);this.refsLoading=false;
-    },error:e=>{this.refsLoading=false;this.refsError=extractErrorMessage(e,'Les filtres sont indisponibles. Réessayez.');}}));
+  get refsError(): string {
+    const labels = Array.from(this.failedFilters, key => filterLabels[key]);
+    if (!labels.length) return '';
+    return (labels.length === 1 ? 'Filtre indisponible' : 'Filtres indisponibles')
+      + ' (' + labels.join(', ') + '). La recherche par nom reste disponible.';
   }
+
+  loadRefs(): void {
+    const retry = new Set(this.failedFilters);
+    const shouldLoad = (key: DirectoryFilter) => !this.pendingFilters.has(key) && (!retry.size || retry.has(key));
+    if (shouldLoad('departments')) {
+      this.loadFilter('departments', this.isPublicView ? this.api.getPublicDepartements() : this.api.getDepartements(),
+        items => this.departements = items);
+    }
+    if (shouldLoad('services')) {
+      this.loadFilter('services', this.isPublicView ? this.api.getPublicServices() : this.api.getServices(),
+        items => this.services = items);
+    }
+    if (shouldLoad('branches')) {
+      this.loadFilter('branches', this.isPublicView ? this.api.getPublicAgences() : this.api.getAgences(),
+        items => this.agences = items);
+    }
+  }
+
+  private loadFilter<T extends { nom?: string }>(
+    key: DirectoryFilter, request: Observable<T[]>, assign: (items: T[]) => void
+  ): void {
+    this.pendingFilters.add(key);
+    this.failedFilters.delete(key);
+    this.subscriptions.add(request.pipe(timeout(15000)).subscribe({
+      next: items => {
+        this.pendingFilters.delete(key);
+        assign([...(items ?? [])].sort((a, b) => (a.nom ?? '').localeCompare(b.nom ?? '', 'fr')));
+      },
+      error: () => {
+        this.pendingFilters.delete(key);
+        this.failedFilters.add(key);
+      }
+    }));
+  }
+
   get filteredServices(){return this.services.filter(s=>!this.filters.departementId||s.idDepartement===this.filters.departementId);}
   get filteredAgences(){return this.agences.filter(a=>!this.filters.departementId||a.idDepartement===this.filters.departementId);}
   get hasActiveCriteria(){return !!(this.searchTerm.trim()||this.filters.departementId||this.filters.serviceId||this.filters.agenceId||this.functionFilter);}

@@ -8,8 +8,8 @@
 
       <div class="login-brand__content">
         <p class="login-eyebrow">BSIC Burkina SA</p>
-        <h1>Controle d'acces unifie</h1>
-        <p>Gestion des utilisateurs, habilitations, circuits et operations internes.</p>
+        <h1>Contrôle d’accès unifié</h1>
+        <p>Gestion des utilisateurs, habilitations, circuits et opérations internes.</p>
       </div>
 
       <div class="login-metrics" aria-label="Modules du portail">
@@ -19,7 +19,7 @@
         </div>
         <div>
           <strong>24/7</strong>
-          <span>Acces</span>
+          <span>Accès</span>
         </div>
         <div>
           <strong>BSIC</strong>
@@ -37,18 +37,18 @@
             <p>Identifiez-vous pour continuer.</p>
           </div>
         </div>
-        <a class="login-home" routerLink="/">Retour a l'accueil</a>
+        <a class="login-home" routerLink="/">Retour à l’accueil</a>
 
         <form #loginForm="ngForm" class="login-form" (ngSubmit)="submit(loginForm)">
           <label class="form-field">
-            Email
-            <input type="email" [(ngModel)]="form.username" name="username" required maxlength="50" autocomplete="username" placeholder="prenom.nom@bsic.bf" />
+            Identifiant de connexion
+            <input type="text" [(ngModel)]="form.username" name="username" required maxlength="50" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Votre identifiant BSIC" />
             <span class="badge badge--orange" *ngIf="submitted && loginForm.controls['username']?.invalid">Requis</span>
           </label>
 
           <label class="form-field">
             Mot de passe
-            <input type="password" [(ngModel)]="form.password" name="password" required maxlength="72" autocomplete="current-password" placeholder="Mot de passe" />
+            <input type="password" [(ngModel)]="form.password" name="password" required maxlength="72" autocomplete="current-password" placeholder="Mot de passe ou code temporaire" />
             <span class="badge badge--orange" *ngIf="submitted && loginForm.controls['password']?.invalid">Requis</span>
           </label>
 
@@ -62,7 +62,7 @@
               {{ loading ? 'Connexion...' : 'Se connecter' }}
             </button>
             <button class="btn btn--outline" type="button" [disabled]="loading" (click)="resetPassword()">
-              Reinitialiser
+              Mot de passe oublié ?
             </button>
           </div>
 

@@ -92,6 +92,11 @@ describe('SqlEditorComponent', () => {
     fixture.componentInstance.toggleWrap();
     expect(view.contentDOM.classList.contains('cm-lineWrapping')).toBeFalse();
     expect(view.state.sliceDoc()).toBe(original);
+    const originalSql=view.state.doc.toString();
+    fixture.componentInstance.toggleTheme();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.sql-workspace.night')).not.toBeNull();
+    expect(view.state.doc.toString()).toEqual(originalSql);
     fixture.componentInstance.toggleExpanded();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.sql-workspace.expanded')).not.toBeNull();

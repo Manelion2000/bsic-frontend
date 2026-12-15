@@ -7,17 +7,58 @@ import { ExtractionsService,ExtractionConfiguration,ExtractionDetail,OracleDetai
 
 describe('ExtractionsComponent',()=>{
   let api:jasmine.SpyObj<ExtractionsService>;
-  const config:ExtractionConfiguration={demander:true,bibliotheque:true,gerer:true,moi:{id:'it',nom:'Auteur IT'},departement:{id:'it-dep',nom:'Informatique'},service:{id:'it-service',nom:'Exploitation'},demandeurs:[{id:'agent',nom:'Agent',departement:{id:'dep',nom:'Finance'},service:{id:'s1',nom:'Comptabilité'}}],departements:[{id:'dep',nom:'Finance'},{id:'empty',nom:'Sans agents'}],services:[{id:'s1',nom:'Comptabilité',departementId:'dep'},{id:'s2',nom:'Trésorerie',departementId:'dep'},{id:'it-service',nom:'Exploitation',departementId:'it-dep'}]};
+  const config:ExtractionConfiguration={suiviEditions:true,demander:true,bibliotheque:true,gerer:true,moi:{id:'it',nom:'Auteur IT'},departement:{id:'it-dep',nom:'Informatique'},service:{id:'it-service',nom:'Exploitation'},demandeurs:[{id:'agent',nom:'Agent',departement:{id:'dep',nom:'Finance'},service:{id:'s1',nom:'Comptabilité'}}],departements:[{id:'dep',nom:'Finance'},{id:'empty',nom:'Sans agents'}],services:[{id:'s1',nom:'Comptabilité',departementId:'dep'},{id:'s2',nom:'Trésorerie',departementId:'dep'},{id:'it-service',nom:'Exploitation',departementId:'it-dep'}]};
   const q:OracleDetail={fiche:{id:'q',titre:'Requête',objectif:'But',dateValidation:'2026-10-10',auteur:'IT',departementDemandeur:{id:'dep',nom:'Finance'},serviceDemandeur:{id:'s1',nom:'Comptabilité'},edition:2,verifiee:true,archivee:false,version:8},schemaCible:'REPORTING',sqlTexte:'SELECT :jour FROM dual',parametres:[{nom:'jour',type:'DATE',description:'Date du contrôle'}],revisions:[{id:'r',edition:2,date:'2026-10-11T00:00:00Z',auteur:'IT',motif:'Recette',contenu:{departementNom:'Finance historique',serviceNom:'Comptabilité historique'} as any}],executions:[]};
   const d:ExtractionDetail={fiche:{id:'d',reference:'EXT-ABC',titre:'Extraction',etat:'NOUVELLE',dateDemande:'2026-10-11',demandeur:{id:'agent',nom:'Agent'},departement:{id:'dep',nom:'Finance'},service:{id:'s1',nom:'Comptabilité'},auteur:'Auteur IT',version:3,creeLe:'2026-10-11T00:00:00Z'},objectif:'Besoin précis',criteres:'Période',executions:[],historique:[],peutTraiter:true,peutAnnuler:true};
-  beforeEach(async()=>{api=jasmine.createSpyObj('ExtractionsService',['configuration','requests','library','request','query','saveQuery','create','queryAction','take','test','execute','cancel']);api.configuration.and.returnValue(of(structuredClone(config)));api.requests.and.returnValue(of({content:[structuredClone(d.fiche)],totalElements:1,totalPages:1,number:0,size:20}));api.library.and.returnValue(of({content:[structuredClone(q.fiche)],totalElements:1,totalPages:1,number:0,size:20}));api.request.and.returnValue(of(structuredClone(d)));api.query.and.returnValue(of(structuredClone(q)));api.saveQuery.and.returnValue(of(structuredClone(q)));api.create.and.returnValue(of(structuredClone(d)));api.take.and.returnValue(of(structuredClone(d)));api.execute.and.returnValue(of(structuredClone(d)));api.queryAction.and.returnValue(of(structuredClone(q)));api.test.and.returnValue(of(structuredClone(q)));api.cancel.and.returnValue(of(structuredClone(d)));await TestBed.configureTestingModule({imports:[ExtractionsComponent],providers:[{provide:ExtractionsService,useValue:api}]}).compileComponents();});
+  beforeEach(async()=>{api=jasmine.createSpyObj('ExtractionsService',['configuration','stats','update','detect','requests','library','request','query','saveQuery','create','queryAction','take','test','execute','cancel']);api.stats.and.returnValue(of({validees:1,aRevoir:0,nouvelles:1,enCours:0,enRetard:0,terminees:0}));api.configuration.and.returnValue(of(structuredClone(config)));api.requests.and.returnValue(of({content:[structuredClone(d.fiche)],totalElements:1,totalPages:1,number:0,size:20}));api.library.and.returnValue(of({content:[structuredClone(q.fiche)],totalElements:1,totalPages:1,number:0,size:20}));api.request.and.returnValue(of(structuredClone(d)));api.query.and.returnValue(of(structuredClone(q)));api.saveQuery.and.returnValue(of(structuredClone(q)));api.create.and.returnValue(of(structuredClone(d)));api.take.and.returnValue(of(structuredClone(d)));api.execute.and.returnValue(of(structuredClone(d)));api.queryAction.and.returnValue(of(structuredClone(q)));api.test.and.returnValue(of(structuredClone(q)));api.cancel.and.returnValue(of(structuredClone(d)));await TestBed.configureTestingModule({imports:[ExtractionsComponent],providers:[{provide:ExtractionsService,useValue:api}]}).compileComponents();});
   function fixture(){const f=TestBed.createComponent(ExtractionsComponent);f.detectChanges();return f;}
   const form=()=>({invalid:false} as NgForm);
+  it('ne précharge pas les pages suivantes et annule les recherches obsolètes',fakeAsync(()=>{
+    const c=fixture().componentInstance;
+    c.openRequest('d');
+    api.library.calls.reset();
+    api.library.and.returnValue(of({content:[q.fiche],totalElements:90,totalPages:8,number:0,size:12}));
+    c.begin('prendre');
+    expect(api.library).toHaveBeenCalledTimes(1);
+    c.selectedQuery='q';c.choiceSearch='an';c.loadChoices(0,250);
+    c.choiceSearch='annuel';c.loadChoices(0,250);tick(250);
+    expect(c.selectedQuery).toBe('');
+    expect(api.library).toHaveBeenCalledTimes(2);
+    expect(api.library.calls.mostRecent().args[0]['recherche']).toBe('annuel');
+  }));
+  it('corrige une demande existante avec version et motif',()=>{
+    const c=fixture().componentInstance;
+    c.openRequest('d');c.editRequest();c.requestDraft!.motif='Dates corrigées';
+    api.update.and.returnValue(of(d));c.save(form());
+    expect(api.update).toHaveBeenCalledWith('d',jasmine.objectContaining({version:3,motif:'Dates corrigées',demandeurId:'agent'}));
+    expect(api.create).not.toHaveBeenCalled();
+  });
+  it('préserve les paramètres documentés et soumet le SQL modifié à validation',()=>{
+    const c=fixture().componentInstance;c.openQuery('q');c.editQuery();
+    c.queryDraft!.sqlTexte='SELECT :jour, :agence FROM dual';
+    api.detect.and.returnValue(of(['jour','agence']));c.detectParameters();
+    expect(c.queryDraft!.parametres[0].type).toBe('DATE');
+    expect(c.queryDraft!.parametres[1].nom).toBe('agence');
+    expect(c.needsReview).toBeTrue();
+    api.saveQuery.and.returnValue(of(q));c.save(form());
+    expect(api.saveQuery).toHaveBeenCalledWith(jasmine.objectContaining({brouillon:true}),'q');
+  });
+  it('ne transmet pas de brouillon à une ancienne API',()=>{
+    api.configuration.and.returnValue(of({...config,suiviEditions:undefined}));
+    const c=fixture().componentInstance;c.newQuery();c.queryDraft!.brouillon=true;c.save(form());
+    expect(api.saveQuery).not.toHaveBeenCalled();expect(api.stats).not.toHaveBeenCalled();
+    expect(c.dialogError).toContain('serveur');
+  });
+  it('conserve les modifications quand on refuse de fermer',fakeAsync(()=>{
+    const f=fixture();const c=f.componentInstance;c.newRequest();f.detectChanges();tick();
+    c.draftForm!.control.markAsDirty();spyOn(window,'confirm').and.returnValue(false);
+    c.close();expect(c.requestDraft).toBeDefined();expect(c.dialog.nativeElement.open).toBeTrue();
+  }));
   it('recherche par mot clé avec les filtres courants et la pagination',fakeAsync(()=>{
     const f=fixture();tick();const c=f.componentInstance;const input=f.nativeElement.querySelector('[name="search"]');
     expect(input.placeholder).toContain('mot clé');input.value='Rapprochement';input.dispatchEvent(new Event('input'));tick();
     c.queryDepartmentId='dep';f.nativeElement.querySelector('form.filters').dispatchEvent(new Event('submit'));tick();
-    expect(api.library).toHaveBeenCalledWith({recherche:'Rapprochement',departementId:'dep',brouillons:false,archivees:false,page:0,size:20});
+    expect(api.library).toHaveBeenCalledWith({recherche:'Rapprochement',departementId:'dep',brouillons:false,archivees:false,aRevoir:false,frequence:'',recentes:false,ids:'',page:0,size:20});
     c.reload(1);expect(api.library).toHaveBeenCalledWith(jasmine.objectContaining({recherche:'Rapprochement',departementId:'dep',page:1}));
   }));
   it('saisit le mot clé et le transmet au service lors de l’enregistrement',fakeAsync(()=>{
@@ -51,7 +92,7 @@ describe('ExtractionsComponent',()=>{
     const f=fixture();const c=f.componentInstance;c.openQuery('q');c.editQuery(true);expect(c.queryDraft!.version).toBeUndefined();expect(c.queryDraft!.dateValidation).toBe('2026-10-10');expect('code' in c.queryDraft!).toBeFalse();expect('plateformeId' in c.queryDraft!).toBeFalse();expect(c.queryDetail).toBeUndefined();expect(c.queryDraft!.parametres).toEqual(q.parametres);c.queryDraft!.parametres[0].description='Autre';expect(q.parametres[0].description).toBe('Date du contrôle');
   });
   it('charge uniquement les éditions vérifiées pour la prise en charge',()=>{
-    const f=fixture();const c=f.componentInstance;c.openRequest('d');c.begin('prendre');expect(api.library).toHaveBeenCalledWith(jasmine.objectContaining({brouillons:false,archivees:false,size:100}));c.selectedQuery='q';c.motif='Traitement autorisé';c.submitAction(form());expect(api.take).toHaveBeenCalledWith(jasmine.objectContaining({fiche:jasmine.objectContaining({version:3})}),'q','Traitement autorisé');
+    const f=fixture();const c=f.componentInstance;c.openRequest('d');c.begin('prendre');expect(api.library).toHaveBeenCalledWith(jasmine.objectContaining({brouillons:false,archivees:false,departementId:'dep',size:12}));c.selectedQuery='q';c.motif='Traitement autorisé';c.submitAction(form());expect(api.take).toHaveBeenCalledWith(jasmine.objectContaining({fiche:jasmine.objectContaining({version:3})}),'q','Traitement autorisé',2);
   });
   it('empêche un double enregistrement et conserve la version des exécutions',()=>{
     const f=fixture();const c=f.componentInstance;c.openRequest('d');c.begin('executer');c.essai.executeLe='2026-10-11T00:00:00';c.essai.referenceVerification='TICKET';const wait=new Subject<ExtractionDetail>();api.execute.and.returnValue(wait);c.submitAction(form());c.submitAction(form());expect(api.execute).toHaveBeenCalledTimes(1);expect(api.execute.calls.mostRecent().args[1].version).toBe(3);expect(api.execute.calls.mostRecent().args[1].referenceVerification).toBe('TICKET');expect(c.busy).toBeTrue();wait.next({...d,fiche:{...d.fiche,etat:'TERMINEE',version:4}});expect(c.action).toBe('');expect(c.requestDetail!.fiche.etat).toBe('TERMINEE');

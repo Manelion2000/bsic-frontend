@@ -1,7 +1,9 @@
-<section class="sql-workspace" [class.expanded]="expanded" [class.read-only]="readOnly" [class.disabled]="isDisabled" [attr.aria-label]="label">
+<section #workspace class="sql-workspace" [class.night]="dark" [class.expanded]="expanded" [class.read-only]="readOnly" [class.disabled]="isDisabled" [attr.aria-label]="label">
   <div class="sql-toolbar" role="group" aria-label="Outils SQL">
     <span class="sql-language">SQL · Oracle</span>
     <div class="sql-tools">
+      <button type="button" [disabled]="isDisabled" [attr.aria-pressed]="dark" (click)="toggleTheme()">Mode sombre</button>
+      <button type="button" class="full" [disabled]="isDisabled" (click)="fullscreen(workspace)"><span>Plein écran</span><span>Quitter le plein écran</span></button>
       <button type="button" *ngIf="!readOnly" [disabled]="isDisabled || !characterCount" (click)="formatSql()" title="Mettre en forme le SQL (Ctrl + Maj + F)">Formater SQL</button>
       <button type="button" [disabled]="isDisabled" (click)="search()" title="Rechercher dans le SQL (Ctrl + F)">Rechercher</button>
       <button type="button" [disabled]="isDisabled" [attr.aria-pressed]="wrapLines" (click)="toggleWrap()">Retour à la ligne</button>

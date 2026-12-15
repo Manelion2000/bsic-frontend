@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { HANDLE_ERROR_LOCALLY } from './error.interceptor';
 import { API_BASE_URL } from './api.config';
 
 export interface BaServiceDto {
@@ -137,15 +138,21 @@ export class AnnuaireService {
   }
 
   getPublicServices(): Observable<BaServiceDto[]> {
-    return this.http.get<BaServiceDto[]>(`${this.publicBaseUrl}/services`);
+    return this.http.get<BaServiceDto[]>(`${this.publicBaseUrl}/services`, {
+      context: new HttpContext().set(HANDLE_ERROR_LOCALLY, true)
+    });
   }
 
   getPublicDepartements(): Observable<BaDepartementDto[]> {
-    return this.http.get<BaDepartementDto[]>(`${this.publicBaseUrl}/departements`);
+    return this.http.get<BaDepartementDto[]>(`${this.publicBaseUrl}/departements`, {
+      context: new HttpContext().set(HANDLE_ERROR_LOCALLY, true)
+    });
   }
 
   getPublicAgences(): Observable<BaAgenceDto[]> {
-    return this.http.get<BaAgenceDto[]>(`${this.publicBaseUrl}/agences`);
+    return this.http.get<BaAgenceDto[]>(`${this.publicBaseUrl}/agences`, {
+      context: new HttpContext().set(HANDLE_ERROR_LOCALLY, true)
+    });
   }
 
   getPublicAnnuaire(departementId?: string, serviceId?: string, agenceId?: string): Observable<BaAnnuaireDepartementDto[]> {

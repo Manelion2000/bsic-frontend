@@ -23,20 +23,40 @@ const colors = HighlightStyle.define([
   { tag: tags.operator, color: '#52677e' }
 ]);
 
+const darkColors = HighlightStyle.define([
+  {tag:tags.keyword,color:'#89caff',fontWeight:'600'},
+  {tag:tags.comment,color:'#9bcbad',fontStyle:'italic'},
+  {tag:tags.string,color:'#ffb698'},
+  {tag:tags.number,color:'#eac0ff'},
+  {tag:tags.typeName,color:'#ffdd98'},
+  {tag:tags.function(tags.variableName),color:'#92ded8'},
+  {tag:tags.operator,color:'#bed1ea'}
+]);
+
 const theme = EditorView.theme({
   '&': { height: '100%', backgroundColor: '#fbfcfe', color: '#183149', fontSize: '14px' },
-  '&.cm-focused': { outline: '2px solid #087865', outlineOffset: '-2px' },
+  '&.cm-focused': { outline: '2px solid #005eb8', outlineOffset: '-2px' },
   '.cm-scroller': { overflow: 'auto', fontFamily: 'Consolas, "Courier New", monospace', lineHeight: '1.7' },
-  '.cm-content': { padding: '12px 0', minHeight: '100%', caretColor: '#087865' },
+  '.cm-content': { padding: '12px 0', minHeight: '100%', caretColor: '#005eb8' },
   '.cm-line': { padding: '0 12px' },
   '.cm-gutters': { backgroundColor: '#eef3f7', color: '#748398', borderRight: '1px solid #dce5ed' },
-  '.cm-activeLine, .cm-activeLineGutter': { backgroundColor: '#eaf4f0' },
-  '.cm-selectionBackground, &.cm-focused .cm-selectionBackground': { backgroundColor: '#cce5dc' },
+  '.cm-activeLine, .cm-activeLineGutter': { backgroundColor: '#eaf4ff' },
+  '.cm-selectionBackground, &.cm-focused .cm-selectionBackground': { backgroundColor: '#c9e3ff' },
   '.cm-searchMatch': { backgroundColor: '#fff1ac' },
   '.cm-panels': { backgroundColor: '#eef5f8', color: '#183149' },
   '.cm-panel input, .cm-panel button': { fontFamily: 'inherit', fontSize: '13px', maxWidth: '100%' },
   '.cm-tooltip': { zIndex: '5', maxWidth: '90vw' }
 });
+
+const night = EditorView.theme({
+  '&.cm-editor': {backgroundColor:'#102237',color:'#e6f0ff'},
+  '& .cm-content': {caretColor:'#e6f0ff'},
+  '& .cm-cursor': {borderLeftColor:'#e6f0ff'},
+  '& .cm-gutters': {backgroundColor:'#162c44',color:'#adc6e0',borderColor:'#335069'},
+  '& .cm-activeLine, & .cm-activeLineGutter': {backgroundColor:'#203b58'},
+  '& .cm-searchMatch': {color:'#172947',backgroundColor:'#ffdf8c'},
+  '& .cm-selectionBackground, &.cm-focused .cm-selectionBackground': {backgroundColor:'#365d82 !important'}
+},{dark:true});
 
 @Component({
   selector: 'app-sql-editor',
@@ -65,6 +85,28 @@ export class SqlEditorComponent implements AfterViewInit, OnChanges, OnDestroy, 
   private onTouched: () => void = () => {};
   private view?: EditorView;
   expanded = false;
+  dark = false;
+  private palette = new Compartment();
+
+  private appearance(){
+    return this.dark ? [night,syntaxHighlighting(darkColors)] : [syntaxHighlighting(colors)];
+  }
+
+  toggleTheme(){
+    if(this.isDisabled)return;
+    this.dark=!this.dark;
+    this.changes.markForCheck();
+    this.view?.dispatch({effects:this.palette.reconfigure(this.appearance())});
+  }
+
+  async fullscreen(workspace:HTMLElement){
+    if(this.isDisabled)return;
+    try {
+      if(document.fullscreenElement===workspace)await document.exitFullscreen();
+      else await workspace.requestFullscreen();
+    }catch {this.toggleExpanded();}
+    this.view?.requestMeasure();
+  }
   wrapLines = true;
   lineCount = 1;
   characterCount = 0;
@@ -109,6 +151,7 @@ export class SqlEditorComponent implements AfterViewInit, OnChanges, OnDestroy, 
 
   toggleExpanded() {
     this.expanded = !this.expanded;
+    this.changes.markForCheck();
     this.view?.requestMeasure();
   }
 
@@ -138,7 +181,7 @@ export class SqlEditorComponent implements AfterViewInit, OnChanges, OnDestroy, 
 
   private state(value: string) {
     return EditorState.create({ doc: value, extensions: [
-      basicSetup, sql({ dialect: PLSQL, upperCaseKeywords: true }), syntaxHighlighting(colors), theme,
+      basicSetup, sql({ dialect: PLSQL, upperCaseKeywords: true }), this.palette.of(this.appearance()), theme,
       // Hériter de l'indentation de la ligne courante pendant la saisie.
       indentService.of(() => null), indentUnit.of('  '),
       EditorState.lineSeparator.of(value.includes('\r\n') ? '\r\n' : '\n'),

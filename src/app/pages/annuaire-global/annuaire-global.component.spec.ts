@@ -17,6 +17,53 @@ describe('AnnuaireGlobalComponent',()=>{
     await TestBed.configureTestingModule({imports:[AnnuaireGlobalComponent],providers:[provideRouter([]),{provide:ActivatedRoute,useValue:{queryParamMap:params}},{provide:AnnuaireService,useValue:api},{provide:UsersService,useValue:users}]}).compileComponents();
   });
   function fixture(publicView=false){spyOnProperty(TestBed.inject(Router),'url','get').and.returnValue(publicView?'/':'/annuaire/annuaire');const f=TestBed.createComponent(AnnuaireGlobalComponent);f.detectChanges();return f;}
+  it('conserve les filtres disponibles et relance uniquement celui en échec', async () => {
+    api.getPublicDepartements.and.returnValue(throwError(() => new Error('HTTP 500')));
+    const f = fixture(true);
+    const c = f.componentInstance;
+    await f.whenStable();
+    f.detectChanges();
+    expect(c.services.length).toBe(2);
+    expect(c.agences.length).toBe(2);
+    expect(c.refsError).toContain('Département');
+    expect(f.nativeElement.querySelector('[name="directoryDepartment"]').disabled).toBeTrue();
+    expect(f.nativeElement.querySelector('[name="directoryService"]').disabled).toBeFalse();
+    api.getPublicDepartements.and.returnValue(of([{id:'it', nom:'Informatique'}]));
+    f.nativeElement.querySelector('[role="alert"] button').click();
+    f.detectChanges();
+    await f.whenStable();
+    f.detectChanges();
+    expect(f.nativeElement.querySelector('[name="directoryDepartment"]').disabled).toBeFalse();
+    expect(c.refsError).toBe('');
+    expect(c.departements.length).toBe(1);
+    expect(api.getPublicServices).toHaveBeenCalledTimes(1);
+    expect(api.getPublicAgences).toHaveBeenCalledTimes(1);
+    expect(api.getPublicAnnuaire).not.toHaveBeenCalled();
+    f.destroy();
+  });
+
+  it('rend les autres filtres utilisables pendant une requête lente', fakeAsync(() => {
+    api.getPublicAgences.and.returnValue(new Subject<never>());
+    const f = fixture(true);
+    expect(f.componentInstance.departements.length).toBe(2);
+    expect(f.componentInstance.pendingFilters.has('branches')).toBeTrue();
+    tick(15001);
+    expect(f.componentInstance.pendingFilters.size).toBe(0);
+    expect(f.componentInstance.refsError).toContain('Agence');
+    f.destroy();
+  }));
+
+  it('retire les contacts publics quand la navigation efface le dernier critère', () => {
+    params.next(convertToParamMap({serviceId:'s1'}));
+    const f = fixture(true);
+    expect(f.componentInstance.hasSearched).toBeTrue();
+    params.next(convertToParamMap({}));
+    expect(f.componentInstance.annuaire).toEqual([]);
+    expect(f.componentInstance.hasSearched).toBeFalse();
+    expect(api.getPublicAnnuaire).toHaveBeenCalledTimes(1);
+    f.destroy();
+  });
+
   it('recherche plusieurs mots sans accents et retrouve un téléphone sans espaces',()=>{
     const f=fixture();const c=f.componentInstance;c.searchTerm='bakouan emile';c.onSearchChange();expect(c.matchingContacts.length).toBe(1);expect(c.matchingContacts[0].prenom).toBe('Émile');
     c.searchTerm='70001122';expect(c.matchingContacts.length).toBe(1);c.searchTerm='chef support';expect(c.matchingContacts.length).toBe(1);expect(api.getAnnuaire).toHaveBeenCalledTimes(1);f.destroy();
