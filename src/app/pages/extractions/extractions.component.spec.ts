@@ -7,10 +7,10 @@ import { ExtractionsService,ExtractionConfiguration,ExtractionDetail,OracleDetai
 
 describe('ExtractionsComponent',()=>{
   let api:jasmine.SpyObj<ExtractionsService>;
-  const config:ExtractionConfiguration={suiviEditions:true,demander:true,bibliotheque:true,gerer:true,moi:{id:'it',nom:'Auteur IT'},departement:{id:'it-dep',nom:'Informatique'},service:{id:'it-service',nom:'Exploitation'},demandeurs:[{id:'agent',nom:'Agent',departement:{id:'dep',nom:'Finance'},service:{id:'s1',nom:'Comptabilité'}}],departements:[{id:'dep',nom:'Finance'},{id:'empty',nom:'Sans agents'}],services:[{id:'s1',nom:'Comptabilité',departementId:'dep'},{id:'s2',nom:'Trésorerie',departementId:'dep'},{id:'it-service',nom:'Exploitation',departementId:'it-dep'}]};
+  const config:ExtractionConfiguration={suiviEditions:true,catalogueValideUniquement:true,demander:true,bibliotheque:true,gerer:true,moi:{id:'it',nom:'Auteur IT'},departement:{id:'it-dep',nom:'Informatique'},service:{id:'it-service',nom:'Exploitation'},demandeurs:[{id:'agent',nom:'Agent',departement:{id:'dep',nom:'Finance'},service:{id:'s1',nom:'Comptabilité'}}],departements:[{id:'dep',nom:'Finance'},{id:'empty',nom:'Sans agents'}],services:[{id:'s1',nom:'Comptabilité',departementId:'dep'},{id:'s2',nom:'Trésorerie',departementId:'dep'},{id:'it-service',nom:'Exploitation',departementId:'it-dep'}]};
   const q:OracleDetail={fiche:{id:'q',titre:'Requête',objectif:'But',dateValidation:'2026-10-10',auteur:'IT',departementDemandeur:{id:'dep',nom:'Finance'},serviceDemandeur:{id:'s1',nom:'Comptabilité'},edition:2,verifiee:true,archivee:false,version:8},schemaCible:'REPORTING',sqlTexte:'SELECT :jour FROM dual',parametres:[{nom:'jour',type:'DATE',description:'Date du contrôle'}],revisions:[{id:'r',edition:2,date:'2026-10-11T00:00:00Z',auteur:'IT',motif:'Recette',contenu:{departementNom:'Finance historique',serviceNom:'Comptabilité historique'} as any}],executions:[]};
   const d:ExtractionDetail={fiche:{id:'d',reference:'EXT-ABC',titre:'Extraction',etat:'NOUVELLE',dateDemande:'2026-10-11',demandeur:{id:'agent',nom:'Agent'},departement:{id:'dep',nom:'Finance'},service:{id:'s1',nom:'Comptabilité'},auteur:'Auteur IT',version:3,creeLe:'2026-10-11T00:00:00Z'},objectif:'Besoin précis',criteres:'Période',executions:[],historique:[],peutTraiter:true,peutAnnuler:true};
-  beforeEach(async()=>{api=jasmine.createSpyObj('ExtractionsService',['configuration','stats','update','detect','requests','library','request','query','saveQuery','create','queryAction','take','test','execute','cancel']);api.stats.and.returnValue(of({validees:1,aRevoir:0,nouvelles:1,enCours:0,enRetard:0,terminees:0}));api.configuration.and.returnValue(of(structuredClone(config)));api.requests.and.returnValue(of({content:[structuredClone(d.fiche)],totalElements:1,totalPages:1,number:0,size:20}));api.library.and.returnValue(of({content:[structuredClone(q.fiche)],totalElements:1,totalPages:1,number:0,size:20}));api.request.and.returnValue(of(structuredClone(d)));api.query.and.returnValue(of(structuredClone(q)));api.saveQuery.and.returnValue(of(structuredClone(q)));api.create.and.returnValue(of(structuredClone(d)));api.take.and.returnValue(of(structuredClone(d)));api.execute.and.returnValue(of(structuredClone(d)));api.queryAction.and.returnValue(of(structuredClone(q)));api.test.and.returnValue(of(structuredClone(q)));api.cancel.and.returnValue(of(structuredClone(d)));await TestBed.configureTestingModule({imports:[ExtractionsComponent],providers:[{provide:ExtractionsService,useValue:api}]}).compileComponents();});
+  beforeEach(async()=>{api=jasmine.createSpyObj('ExtractionsService',['configuration','update','detect','requests','library','request','query','saveQuery','create','queryAction','take','restoreQuery','execute','cancel']);api.configuration.and.returnValue(of(structuredClone(config)));api.requests.and.returnValue(of({content:[structuredClone(d.fiche)],totalElements:1,totalPages:1,number:0,size:20}));api.library.and.returnValue(of({content:[structuredClone(q.fiche)],totalElements:1,totalPages:1,number:0,size:20}));api.request.and.returnValue(of(structuredClone(d)));api.query.and.returnValue(of(structuredClone(q)));api.saveQuery.and.returnValue(of(structuredClone(q)));api.create.and.returnValue(of(structuredClone(d)));api.take.and.returnValue(of(structuredClone(d)));api.execute.and.returnValue(of(structuredClone(d)));api.queryAction.and.returnValue(of(structuredClone(q)));api.restoreQuery.and.returnValue(of(structuredClone(q)));api.cancel.and.returnValue(of(structuredClone(d)));await TestBed.configureTestingModule({imports:[ExtractionsComponent],providers:[{provide:ExtractionsService,useValue:api}]}).compileComponents();});
   function fixture(){const f=TestBed.createComponent(ExtractionsComponent);f.detectChanges();return f;}
   const form=()=>({invalid:false} as NgForm);
   it('ne précharge pas les pages suivantes et annule les recherches obsolètes',fakeAsync(()=>{
@@ -39,14 +39,17 @@ describe('ExtractionsComponent',()=>{
     api.detect.and.returnValue(of(['jour','agence']));c.detectParameters();
     expect(c.queryDraft!.parametres[0].type).toBe('DATE');
     expect(c.queryDraft!.parametres[1].nom).toBe('agence');
-    expect(c.needsReview).toBeTrue();
+    expect(c.queryDraft!.validationConfirmee).toBeFalse();
+    c.queryDraft!.dateValidation=c.localDate();
+    c.save(form());expect(api.saveQuery).not.toHaveBeenCalled();
+    c.queryDraft!.validationConfirmee=true;
     api.saveQuery.and.returnValue(of(q));c.save(form());
-    expect(api.saveQuery).toHaveBeenCalledWith(jasmine.objectContaining({brouillon:true}),'q');
+    expect(api.saveQuery).toHaveBeenCalledWith(jasmine.objectContaining({validationConfirmee:true}),'q');
   });
-  it('ne transmet pas de brouillon à une ancienne API',()=>{
-    api.configuration.and.returnValue(of({...config,suiviEditions:undefined}));
-    const c=fixture().componentInstance;c.newQuery();c.queryDraft!.brouillon=true;c.save(form());
-    expect(api.saveQuery).not.toHaveBeenCalled();expect(api.stats).not.toHaveBeenCalled();
+  it('bloque les écritures si le serveur accepte encore les brouillons',()=>{
+    api.configuration.and.returnValue(of({...config,catalogueValideUniquement:undefined}));
+    const c=fixture().componentInstance;c.newQuery();c.queryDraft!.validationConfirmee=true;c.queryDraft!.dateValidation=c.localDate();c.save(form());
+    expect(api.saveQuery).not.toHaveBeenCalled();
     expect(c.dialogError).toContain('serveur');
   });
   it('conserve les modifications quand on refuse de fermer',fakeAsync(()=>{
@@ -54,18 +57,43 @@ describe('ExtractionsComponent',()=>{
     c.draftForm!.control.markAsDirty();spyOn(window,'confirm').and.returnValue(false);
     c.close();expect(c.requestDraft).toBeDefined();expect(c.dialog.nativeElement.open).toBeTrue();
   }));
+  it('ouvre le catalogue sans indicateurs ni traitement des demandes',()=>{
+    const f=fixture();
+    const page=f.nativeElement;
+    expect(page.querySelector('.summary')).toBeNull();
+    expect(page.querySelector('.space-tabs')).toBeNull();
+    expect(page.textContent).not.toContain('Nouvelle demande');
+    expect(page.textContent).not.toContain('En retard');
+    expect(page.textContent).toContain('Ajouter une requête validée');
+    expect(page.textContent).toContain('Rechercher une extraction similaire');
+    expect(api.requests).not.toHaveBeenCalled();
+  });
+  it('attend la fin de la saisie et remet les filtres à zéro',fakeAsync(()=>{
+    const f=fixture();const c=f.componentInstance;tick();
+    api.library.calls.reset();
+    const input=f.nativeElement.querySelector('[name="search"]');
+    input.value='vire';input.dispatchEvent(new Event('input'));tick(150);
+    input.value='virements agence';input.dispatchEvent(new Event('input'));tick(299);
+    expect(api.library).not.toHaveBeenCalled();
+    tick(1);expect(api.library).toHaveBeenCalledTimes(1);
+    expect(api.library.calls.mostRecent().args[0]['recherche']).toBe('virements agence');
+    c.searchChanged('encore');c.resetFilters();tick(300);
+    expect(api.library).toHaveBeenCalledTimes(2);
+    expect(api.library.calls.mostRecent().args[0]['recherche']).toBe('');
+    expect(api.requests).not.toHaveBeenCalled();
+  }));
   it('recherche par mot clé avec les filtres courants et la pagination',fakeAsync(()=>{
     const f=fixture();tick();const c=f.componentInstance;const input=f.nativeElement.querySelector('[name="search"]');
     expect(input.placeholder).toContain('mot clé');input.value='Rapprochement';input.dispatchEvent(new Event('input'));tick();
     c.queryDepartmentId='dep';f.nativeElement.querySelector('form.filters').dispatchEvent(new Event('submit'));tick();
-    expect(api.library).toHaveBeenCalledWith({recherche:'Rapprochement',departementId:'dep',brouillons:false,archivees:false,aRevoir:false,frequence:'',recentes:false,ids:'',page:0,size:20});
+    expect(api.library).toHaveBeenCalledWith({recherche:'Rapprochement',departementId:'dep',archivees:false,frequence:'',recentes:false,ids:'',page:0,size:20});
     c.reload(1);expect(api.library).toHaveBeenCalledWith(jasmine.objectContaining({recherche:'Rapprochement',departementId:'dep',page:1}));
   }));
   it('saisit le mot clé et le transmet au service lors de l’enregistrement',fakeAsync(()=>{
     const f=fixture();const c=f.componentInstance;c.newQuery();f.detectChanges();tick();
     const keyword=f.nativeElement.querySelector('[name="queryKeyword"]');expect(keyword.maxLength).toBe(200);expect(keyword.required).toBeFalse();
     keyword.value='Rapprochement';keyword.dispatchEvent(new Event('input'));tick();
-    c.queryDraft!.titre='Requête';c.queryDraft!.objectif='But';c.queryDraft!.departementId='dep';c.queryDraft!.sqlTexte='SELECT 1 FROM dual';c.save(form());
+    c.queryDraft!.titre='Requête';c.queryDraft!.objectif='But';c.queryDraft!.departementId='dep';c.queryDraft!.sqlTexte='SELECT 1 FROM dual';c.queryDraft!.dateValidation=c.localDate();c.queryDraft!.validationConfirmee=true;c.save(form());
     expect(api.saveQuery).toHaveBeenCalledWith(jasmine.objectContaining({motCle:'Rapprochement'}),undefined);
   }));
   it('affiche le mot clé et le conserve pour une nouvelle édition ou une duplication',()=>{
@@ -80,19 +108,19 @@ describe('ExtractionsComponent',()=>{
     const f=fixture();const c=f.componentInstance;c.newRequest();expect(c.requestDraft!.demandeurId).toBe('');c.requestDraft!.demandeurId='agent';expect(c.draftDepartment).toBe('Finance');f.detectChanges();expect(f.nativeElement.textContent).toContain('Finance');c.close();expect(api.create).not.toHaveBeenCalled();expect(c.requestDraft).toBeUndefined();
   });
   it('limite un demandeur à ses demandes et masque la bibliothèque SQL',()=>{
-    api.configuration.and.returnValue(of({...config,gerer:false,bibliotheque:false,demandeurs:[]}));const f=fixture();expect(f.nativeElement.textContent).toContain('Mes demandes');expect(f.nativeElement.querySelector('.space-tabs')?.textContent).not.toContain('Requêtes validées');expect(f.nativeElement.querySelector('[name="departmentId"]')).toBeNull();f.componentInstance.newQuery();expect(f.componentInstance.queryDraft).toBeUndefined();
+    api.configuration.and.returnValue(of({...config,gerer:false,bibliotheque:false,demandeurs:[]}));const f=fixture();expect(f.nativeElement.textContent).toContain('Mes demandes');expect(f.nativeElement.querySelector('.space-tabs')).toBeNull();expect(f.nativeElement.querySelector('[name="departmentId"]')).toBeNull();f.componentInstance.newQuery();expect(f.componentInstance.queryDraft).toBeUndefined();
   });
   it('ouvre directement la bibliothèque pour un lecteur sans permission de demander',()=>{
     api.configuration.and.returnValue(of({...config,demander:false,gerer:false,demandeurs:[]}));const f=fixture();expect(f.componentInstance.tab).toBe('bibliotheque');expect(api.requests).not.toHaveBeenCalled();expect(f.nativeElement.querySelector('[name="drafts"]')).toBeNull();expect(f.nativeElement.textContent).not.toContain('Enregistrer une requête');
   });
   it('préserve le SQL original et la saisie sur un conflit de nouvelle édition',()=>{
-    const f=fixture();const c=f.componentInstance;c.openQuery('q');c.editQuery();c.queryDraft!.sqlTexte='SELECT 3 FROM dual';expect(c.queryDetail!.sqlTexte).toBe(q.sqlTexte);api.saveQuery.and.returnValue(throwError(()=>({status:409,error:{message:'La fiche a changé'}})));c.save(form());expect(c.queryDraft!.sqlTexte).toBe('SELECT 3 FROM dual');expect(c.queryDraft!.version).toBe(8);expect(c.busy).toBeFalse();c.cancelEdit();expect(c.queryDraft).toBeUndefined();expect(c.queryDetail!.sqlTexte).toBe(q.sqlTexte);
+    const f=fixture();const c=f.componentInstance;c.openQuery('q');c.editQuery();c.queryDraft!.sqlTexte='SELECT 3 FROM dual';expect(c.queryDetail!.sqlTexte).toBe(q.sqlTexte);c.queryDraft!.validationConfirmee=true;c.queryDraft!.dateValidation=c.localDate();api.saveQuery.and.returnValue(throwError(()=>({status:409,error:{message:'La fiche a changé'}})));c.save(form());expect(c.queryDraft!.sqlTexte).toBe('SELECT 3 FROM dual');expect(c.queryDraft!.version).toBe(8);expect(c.busy).toBeFalse();c.cancelEdit();expect(c.queryDraft).toBeUndefined();expect(c.queryDetail!.sqlTexte).toBe(q.sqlTexte);
   });
   it('duplique une requête validée sans reprendre la version technique',()=>{
-    const f=fixture();const c=f.componentInstance;c.openQuery('q');c.editQuery(true);expect(c.queryDraft!.version).toBeUndefined();expect(c.queryDraft!.dateValidation).toBe('2026-10-10');expect('code' in c.queryDraft!).toBeFalse();expect('plateformeId' in c.queryDraft!).toBeFalse();expect(c.queryDetail).toBeUndefined();expect(c.queryDraft!.parametres).toEqual(q.parametres);c.queryDraft!.parametres[0].description='Autre';expect(q.parametres[0].description).toBe('Date du contrôle');
+    const f=fixture();const c=f.componentInstance;c.openQuery('q');c.editQuery(true);expect(c.queryDraft!.version).toBeUndefined();expect(c.queryDraft!.dateValidation).toBe('');expect(c.queryDraft!.validationConfirmee).toBeFalse();expect('code' in c.queryDraft!).toBeFalse();expect('plateformeId' in c.queryDraft!).toBeFalse();expect(c.queryDetail).toBeUndefined();expect(c.queryDraft!.parametres).toEqual(q.parametres);c.queryDraft!.parametres[0].description='Autre';expect(q.parametres[0].description).toBe('Date du contrôle');
   });
   it('charge uniquement les éditions vérifiées pour la prise en charge',()=>{
-    const f=fixture();const c=f.componentInstance;c.openRequest('d');c.begin('prendre');expect(api.library).toHaveBeenCalledWith(jasmine.objectContaining({brouillons:false,archivees:false,departementId:'dep',size:12}));c.selectedQuery='q';c.motif='Traitement autorisé';c.submitAction(form());expect(api.take).toHaveBeenCalledWith(jasmine.objectContaining({fiche:jasmine.objectContaining({version:3})}),'q','Traitement autorisé',2);
+    const f=fixture();const c=f.componentInstance;c.openRequest('d');c.begin('prendre');expect(api.library).toHaveBeenCalledWith(jasmine.objectContaining({archivees:false,departementId:'dep',size:12}));c.selectedQuery='q';c.motif='Traitement autorisé';c.submitAction(form());expect(api.take).toHaveBeenCalledWith(jasmine.objectContaining({fiche:jasmine.objectContaining({version:3})}),'q','Traitement autorisé',2);
   });
   it('empêche un double enregistrement et conserve la version des exécutions',()=>{
     const f=fixture();const c=f.componentInstance;c.openRequest('d');c.begin('executer');c.essai.executeLe='2026-10-11T00:00:00';c.essai.referenceVerification='TICKET';const wait=new Subject<ExtractionDetail>();api.execute.and.returnValue(wait);c.submitAction(form());c.submitAction(form());expect(api.execute).toHaveBeenCalledTimes(1);expect(api.execute.calls.mostRecent().args[1].version).toBe(3);expect(api.execute.calls.mostRecent().args[1].referenceVerification).toBe('TICKET');expect(c.busy).toBeTrue();wait.next({...d,fiche:{...d.fiche,etat:'TERMINEE',version:4}});expect(c.action).toBe('');expect(c.requestDetail!.fiche.etat).toBe('TERMINEE');
@@ -101,7 +129,7 @@ describe('ExtractionsComponent',()=>{
     const f=fixture();const c=f.componentInstance;api.query.and.returnValue(of({...q,sqlTexte:'SELECT \'<script>alert(1)</script>\' FROM dual'}));c.openQuery('q');f.detectChanges();expect(f.nativeElement.querySelector('.cm-content').textContent).toContain('<script>');expect(f.nativeElement.querySelector('script')).toBeNull();const create=spyOn(URL,'createObjectURL').and.returnValue('blob:sql');const revoke=spyOn(URL,'revokeObjectURL');const click=spyOn(HTMLAnchorElement.prototype,'click');c.downloadSql('SELECT 1 FROM dual','EXT-TEST',1);expect(create).toHaveBeenCalled();expect(click).toHaveBeenCalled();tick(1000);expect(revoke).toHaveBeenCalledWith('blob:sql');
   }));
   it('efface les contenus et ferme la fiche lors d’un refus du serveur',()=>{
-    const f=fixture();const c=f.componentInstance;c.openQuery('q');c.editQuery();api.saveQuery.and.returnValue(throwError(()=>({status:403})));c.save(form());expect(c.config).toBeUndefined();expect(c.queryPage).toBeUndefined();expect(c.requestPage).toBeUndefined();expect(c.queryDetail).toBeUndefined();expect(c.dialog.nativeElement.open).toBeFalse();
+    const f=fixture();const c=f.componentInstance;c.openQuery('q');c.editQuery();c.queryDraft!.validationConfirmee=true;c.queryDraft!.dateValidation=c.localDate();api.saveQuery.and.returnValue(throwError(()=>({status:403})));c.save(form());expect(c.config).toBeUndefined();expect(c.queryPage).toBeUndefined();expect(c.requestPage).toBeUndefined();expect(c.queryDetail).toBeUndefined();expect(c.dialog.nativeElement.open).toBeFalse();
   });
   it('propose une saisie directe de requête validée avec cinq champs principaux et sans essai',fakeAsync(()=>{
     const f=fixture();const c=f.componentInstance;expect(c.tab).toBe('bibliotheque');c.newQuery();f.detectChanges();tick();f.detectChanges();
@@ -111,12 +139,30 @@ describe('ExtractionsComponent',()=>{
     const submit=f.nativeElement.querySelector('.dialog-actions .btn--primary');submit.click();tick();expect(api.saveQuery).not.toHaveBeenCalled();
     const set=(name:string,value:string)=>{const input=f.nativeElement.querySelector('[name="'+name+'"]');input.value=value;input.dispatchEvent(new Event('input'));input.dispatchEvent(new Event('change'));};
     set('queryTitle','Opérations par jour');set('queryGoal','Extraire les opérations pour le contrôle');set('queryValidationDate',c.localDate());set('queryDepartment','dep');
-    const sql=EditorView.findFromDOM(f.nativeElement.querySelector('[name="sqlText"] .cm-editor'))!;sql.dispatch({changes:{from:0,insert:'SELECT :jour FROM dual'}});f.detectChanges();tick();submit.click();tick();
+    const check=f.nativeElement.querySelector('[name="validationConfirmee"]');
+    expect(f.nativeElement.querySelector('[name="draft"]')).toBeNull();
+    expect(f.nativeElement.textContent).not.toContain('À revoir');
+    expect(check.checked).toBeFalse();
+    check.click();tick();f.detectChanges();
+    const sql=EditorView.findFromDOM(f.nativeElement.querySelector('[name="sqlText"] .cm-editor'))!;
+    sql.dispatch({changes:{from:0,insert:'SELECT :jour FROM dual'}});f.detectChanges();tick();f.detectChanges();
+    expect(c.queryDraft!.validationConfirmee).toBeFalse();
+    expect(submit.disabled).toBeTrue();
+    check.click();tick();f.detectChanges();submit.click();tick();
     expect(api.saveQuery).toHaveBeenCalledTimes(1);expect(api.saveQuery.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({titre:'Opérations par jour',dateValidation:c.localDate(),departementId:'dep',sqlTexte:'SELECT :jour FROM dual',parametres:[],motif:''}));
-    expect(api.test).not.toHaveBeenCalled();expect(api.queryAction).not.toHaveBeenCalled();
+    expect(api.queryAction).not.toHaveBeenCalled();
   }));
   it('ne propose pas de date inventée lors de la modification d’une ancienne requête',()=>{
     api.query.and.returnValue(of({...q,fiche:{...q.fiche,dateValidation:null}}));const f=fixture();const c=f.componentInstance;c.openQuery('q');c.editQuery();expect(c.queryDraft!.dateValidation).toBe('');
+  });
+  it('exige une nouvelle validation pour remettre une archive en service',()=>{
+    api.query.and.returnValue(of({...q,fiche:{...q.fiche,archivee:true}}));
+    const c=fixture().componentInstance;c.openQuery('q');c.editQuery();
+    expect(c.queryDraft!.dateValidation).toBe('');
+    c.save(form());expect(api.restoreQuery).not.toHaveBeenCalled();
+    c.queryDraft!.dateValidation=c.localDate();c.queryDraft!.validationConfirmee=true;
+    c.save(form());expect(api.restoreQuery).toHaveBeenCalledWith('q',jasmine.objectContaining({version:8,validationConfirmee:true}));
+    expect(api.saveQuery).not.toHaveBeenCalled();
   });
   it('ne présente plus les actions d’essai ou de vérification dans le détail',()=>{
     const f=fixture();f.componentInstance.openQuery('q');f.detectChanges();const text=f.nativeElement.querySelector('dialog').textContent;expect(text).toContain('10/10/2026');expect(text).not.toContain('Déclarer un essai');expect(text).not.toContain('Vérifier pour réutilisation');expect(text).not.toContain('Code unique');expect(text).not.toContain('Plateforme source');
@@ -141,7 +187,7 @@ describe('ExtractionsComponent',()=>{
 
   it('refuse un service hors département et préserve la saisie lors du refus du serveur',()=>{
     const f=fixture();const c=f.componentInstance;c.openQuery('q');c.editQuery();expect(c.queryDraft!.serviceId).toBe('s1');c.queryDraft!.serviceId='it-service';c.save(form());expect(api.saveQuery).not.toHaveBeenCalled();expect(c.dialogError).toContain('département demandeur');
-    c.queryDraft!.serviceId='s2';api.saveQuery.and.returnValue(throwError(()=>({status:400,error:{message:'Service désactivé depuis l’ouverture'}})));c.save(form());expect(c.queryDraft!.serviceId).toBe('s2');expect(c.queryDraft!.sqlTexte).toBe(q.sqlTexte);expect(c.dialogError).toContain('Service désactivé');
+    c.queryDraft!.serviceId='s2';c.queryDraft!.validationConfirmee=true;c.queryDraft!.dateValidation=c.localDate();api.saveQuery.and.returnValue(throwError(()=>({status:400,error:{message:'Service désactivé depuis l’ouverture'}})));c.save(form());expect(c.queryDraft!.serviceId).toBe('s2');expect(c.queryDraft!.sqlTexte).toBe(q.sqlTexte);expect(c.dialogError).toContain('Service désactivé');
   });
 
   it('affiche les noms historiques et laisse le service des anciennes fiches inconnu',()=>{

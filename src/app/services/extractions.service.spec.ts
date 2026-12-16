@@ -10,7 +10,7 @@ describe('ExtractionsService',()=>{
   beforeEach(()=>{TestBed.configureTestingModule({providers:[provideHttpClient(),provideHttpClientTesting(),provideRouter([])]});api=TestBed.inject(ExtractionsService);http=TestBed.inject(HttpTestingController);});
   afterEach(()=>http.verify());
   it('conserve les filtres et encode les identifiants',()=>{
-    api.library({recherche:'opérations %',brouillons:false,archivees:false,page:2,size:20}).subscribe();const r=http.expectOne(r=>r.url==='/api/extractions/requetes');expect(r.request.params.get('recherche')).toBe('opérations %');expect(r.request.params.get('brouillons')).toBe('false');expect(r.request.params.has('plateformeId')).toBeFalse();r.flush({});
+    api.library({recherche:'opérations %',archivees:false,page:2,size:20}).subscribe();const r=http.expectOne(r=>r.url==='/api/extractions/requetes');expect(r.request.params.get('recherche')).toBe('opérations %');expect(r.request.params.has('brouillons')).toBeFalse();expect(r.request.params.has('plateformeId')).toBeFalse();r.flush({});
     api.query('q/a+b').subscribe();http.expectOne('/api/extractions/requetes/q%2Fa%2Bb').flush({});
   });
   it('transmet la version pour la prise en charge et le résultat',()=>{
@@ -21,8 +21,19 @@ describe('ExtractionsService',()=>{
     const allowed=firstValueFrom(TestBed.runInInjectionContext(()=>extractionsGuard({} as any,{} as any)) as Observable<any>);http.expectOne('/api/extractions/configuration').flush({demander:false,bibliotheque:true});expect(await allowed).toBeTrue();
     const denied=firstValueFrom(TestBed.runInInjectionContext(()=>extractionsGuard({} as any,{} as any)) as Observable<any>);http.expectOne('/api/extractions/configuration').flush({demander:false,bibliotheque:false});expect((await denied).toString()).toContain('/annuaire/annuaire');
   });
+  it('sépare les droits de la bibliothèque et du suivi',async()=>{
+    const check=async (requests:boolean,demander:boolean,bibliotheque:boolean)=>{
+      const route={data:{demandesExtraction:requests}} as any;
+      const result=firstValueFrom(TestBed.runInInjectionContext(()=>extractionsGuard(route,{} as any)) as Observable<any>);
+      http.expectOne('/api/extractions/configuration').flush({demander,bibliotheque});
+      return result;
+    };
+    expect((await check(false,true,false)).toString()).toContain('/informatique/demandes-extraction');
+    expect(await check(true,true,false)).toBeTrue();
+    expect((await check(true,false,true)).toString()).toContain('/annuaire/annuaire');
+  });
   it('enregistre une requête validée sans code unique ni plateforme',()=>{
-    const data={titre:'Requête',motCle:'Rapprochement',objectif:'Contrôle',dateValidation:'2026-10-10',departementId:'dep',serviceId:'service',schemaCible:'',sqlTexte:'SELECT 1 FROM dual',parametres:[],motif:''};api.saveQuery(data).subscribe();
+    const data={validationConfirmee:true,titre:'Requête',motCle:'Rapprochement',objectif:'Contrôle',dateValidation:'2026-10-10',departementId:'dep',serviceId:'service',schemaCible:'',sqlTexte:'SELECT 1 FROM dual',parametres:[],motif:''};api.saveQuery(data).subscribe();
     const r=http.expectOne('/api/extractions/requetes');expect(r.request.method).toBe('POST');expect(r.request.body).toEqual(data);expect(r.request.body.code).toBeUndefined();expect(r.request.body.plateformeId).toBeUndefined();r.flush({});
   });
 

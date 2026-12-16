@@ -35,6 +35,7 @@ export class AppComponent {
   suiviDemandesEnabled = false;
   plateformesEnabled = false;
   extractionsEnabled = false;
+  demandesExtractionEnabled = false;
   private extractionsService = inject(ExtractionsService);
   private plateformesService = inject(PlateformesService);
   private suiviDemandesService = inject(SuiviDemandesService);
@@ -56,7 +57,7 @@ export class AppComponent {
         this.currentUser = undefined;
         this.suiviDemandesEnabled = false;
         this.plateformesEnabled = false;
-        this.extractionsEnabled = false;
+        this.extractionsEnabled = this.demandesExtractionEnabled = false;
         this.pendingFichesCount = 0;
         this.pendingAutorisationsCount = 0;
         this.pendingReprisesCount = 0;
@@ -120,7 +121,7 @@ export class AppComponent {
     this.currentUser = undefined;
     this.suiviDemandesEnabled = false;
     this.plateformesEnabled = false;
-    this.extractionsEnabled = false;
+    this.extractionsEnabled = this.demandesExtractionEnabled = false;
     this.router.navigateByUrl('/login');
   }
 
@@ -148,7 +149,7 @@ export class AppComponent {
       this.pendingComptesCount = 0;
       this.suiviDemandesEnabled = false;
       this.plateformesEnabled = false;
-      this.extractionsEnabled = false;
+      this.extractionsEnabled = this.demandesExtractionEnabled = false;
       return;
     }
 
@@ -161,8 +162,11 @@ export class AppComponent {
       error: () => this.plateformesEnabled = false
     });
     this.extractionsService.configuration().subscribe({
-      next: config => this.extractionsEnabled = config.demander || config.bibliotheque,
-      error: () => this.extractionsEnabled = false
+      next: config => {
+        this.extractionsEnabled = config.bibliotheque;
+        this.demandesExtractionEnabled = config.demander;
+      },
+      error: () => this.extractionsEnabled = this.demandesExtractionEnabled = false
     });
 
     if (this.habilitationsEnabled) {

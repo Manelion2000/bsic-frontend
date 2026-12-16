@@ -85,10 +85,11 @@
           <a class="sidebar__link" routerLink="/annuaire/annuaire" routerLinkActive="active">Annuaire global</a>
         </div>
 
-        <div class="sidebar__group" *ngIf="plateformesEnabled || extractionsEnabled">
+        <div class="sidebar__group" *ngIf="plateformesEnabled || extractionsEnabled || demandesExtractionEnabled">
           <div class="sidebar__title">Informatique</div>
           <a class="sidebar__link" routerLink="/informatique/plateformes" routerLinkActive="active" *ngIf="plateformesEnabled">Catalogue des plateformes</a>
-          <a class="sidebar__link" routerLink="/informatique/extractions" routerLinkActive="active" *ngIf="extractionsEnabled">Requêtes et extractions</a>
+          <a class="sidebar__link" routerLink="/informatique/extractions" routerLinkActive="active" *ngIf="extractionsEnabled">Requêtes validées</a>
+          <a class="sidebar__link" routerLink="/informatique/demandes-extraction" routerLinkActive="active" *ngIf="demandesExtractionEnabled">Demandes d’extraction</a>
         </div>
 
         <div class="sidebar__group" *ngIf="habilitationsEnabled">

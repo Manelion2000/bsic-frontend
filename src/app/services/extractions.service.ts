@@ -6,11 +6,10 @@ import { API_BASE_URL } from './api.config';
 
 export interface ExtractionReference {id: string; nom: string;}
 export interface ExtractionServiceReference extends ExtractionReference {departementId: string;}
-export interface ExtractionConfiguration {suiviEditions?:boolean; demander: boolean; bibliotheque: boolean; gerer: boolean; moi: ExtractionReference; departement?: ExtractionReference|null; service?: ExtractionReference|null; demandeurs: (ExtractionReference & {departement: ExtractionReference; service?: ExtractionReference|null})[]; departements: ExtractionReference[]; services?: ExtractionServiceReference[];}
+export interface ExtractionConfiguration {suiviEditions?:boolean; catalogueValideUniquement?:boolean; demander: boolean; bibliotheque: boolean; gerer: boolean; moi: ExtractionReference; departement?: ExtractionReference|null; service?: ExtractionReference|null; demandeurs: (ExtractionReference & {departement: ExtractionReference; service?: ExtractionReference|null})[]; departements: ExtractionReference[]; services?: ExtractionServiceReference[];}
 export interface OracleParametre {nom: string; type: 'TEXTE'|'DATE'|'NOMBRE'; description: string;}
-export interface Indicateurs {validees:number; aRevoir:number; nouvelles:number; enCours:number; enRetard:number; terminees:number;}
 interface Classement {categorie?:string; source?:string; frequence?:string|null;}
-export interface OracleEcriture extends Classement {brouillon?:boolean; titre: string; motCle?: string; objectif: string; dateValidation: string; departementId: string; departementNom?: string; serviceId?: string|null; serviceNom?: string|null; schemaCible: string; sqlTexte: string; parametres: OracleParametre[]; version?: number; motif: string;}
+export interface OracleEcriture extends Classement {validationConfirmee:boolean; titre: string; motCle?: string; objectif: string; dateValidation: string; departementId: string; departementNom?: string; serviceId?: string|null; serviceNom?: string|null; schemaCible: string; sqlTexte: string; parametres: OracleParametre[]; version?: number; motif: string;}
 export interface OracleLigne extends Classement {id: string; titre: string; motCle?: string; objectif: string; dateValidation?: string|null; auteur?: string|null; departementDemandeur?: ExtractionReference|null; serviceDemandeur?: ExtractionReference|null; edition: number; verifiee: boolean; archivee: boolean; version: number; modifieLe?: string;}
 export interface OracleRevision {id: string; edition: number; date: string; auteur: string; motif: string; contenu: OracleEcriture;}
 export interface OracleExecution {id: string; edition: number; executeLe: string; enregistreLe: string; auteur: string; environnement: string; resultat: 'SUCCES'|'ECHEC'; referenceVerification: string; lignes?: number; commentaire: string; demandeReference?: string;}
@@ -26,7 +25,6 @@ export class ExtractionsService {
   private http = inject(HttpClient);
   private base = `${API_BASE_URL}/extractions`;
   configuration(){return this.http.get<ExtractionConfiguration>(`${this.base}/configuration`);}
-  stats(){return this.http.get<Indicateurs>(this.base+'/indicateurs');}
   detect(sqlTexte:string){return this.http.post<string[]>(this.base+'/parametres',{sqlTexte});}
   update(id:string,data:ExtractionEcriture){return this.http.put<ExtractionDetail>(this.base+'/demandes/'+encodeURIComponent(id),data);}
   library(filters: Record<string,string|boolean|number>){return this.http.get<ExtractionPage<OracleLigne>>(`${this.base}/requetes`,{params:this.params(filters)});}
@@ -35,14 +33,20 @@ export class ExtractionsService {
   request(id: string){return this.http.get<ExtractionDetail>(`${this.base}/demandes/${encodeURIComponent(id)}`);}
   saveQuery(data: OracleEcriture,id?: string){return id?this.http.put<OracleDetail>(`${this.base}/requetes/${encodeURIComponent(id)}`,data):this.http.post<OracleDetail>(`${this.base}/requetes`,data);}
   create(data: ExtractionEcriture){return this.http.post<ExtractionDetail>(`${this.base}/demandes`,data);}
-  queryAction(d: OracleDetail,action: 'verifier'|'archiver'|'restaurer',motif: string){return this.http.post<OracleDetail>(`${this.base}/requetes/${encodeURIComponent(d.fiche.id)}/${action}`,{version:d.fiche.version,motif});}
-  test(d: OracleDetail,input: OracleEssai){return this.http.post<OracleDetail>(`${this.base}/requetes/${encodeURIComponent(d.fiche.id)}/essais`,input);}
+  queryAction(d: OracleDetail,action: 'archiver',motif: string){return this.http.post<OracleDetail>(`${this.base}/requetes/${encodeURIComponent(d.fiche.id)}/${action}`,{version:d.fiche.version,motif});}
+  restoreQuery(id:string, data:OracleEcriture){
+    return this.http.post<OracleDetail>(this.base+'/requetes/'+encodeURIComponent(id)+'/restaurer',data);
+  }
   take(d: ExtractionDetail,requeteId: string,motif: string,edition:number){return this.http.post<ExtractionDetail>(`${this.base}/demandes/${encodeURIComponent(d.fiche.id)}/prendre`,{version:d.fiche.version,requeteId,motif,edition});}
   execute(d: ExtractionDetail,input: OracleEssai){return this.http.post<ExtractionDetail>(`${this.base}/demandes/${encodeURIComponent(d.fiche.id)}/executions`,input);}
   cancel(d: ExtractionDetail,motif: string){return this.http.post<ExtractionDetail>(`${this.base}/demandes/${encodeURIComponent(d.fiche.id)}/annuler`,{version:d.fiche.version,motif});}
   private params(filters: Record<string,string|boolean|number>){let params=new HttpParams();Object.entries(filters).forEach(([key,value])=>{if(value!=='')params=params.set(key,String(value));});return params;}
 }
-export const extractionsGuard: CanActivateFn=()=>{
+export const extractionsGuard: CanActivateFn=(route)=>{
   const router=inject(Router);
-  return inject(ExtractionsService).configuration().pipe(map(c=>c.demander||c.bibliotheque||router.createUrlTree(['/annuaire/annuaire'])),catchError(e=>of(router.createUrlTree([e.status===401?'/login':'/annuaire/annuaire']))));
+  return inject(ExtractionsService).configuration().pipe(map(c=>{
+    if(route.data?.['demandesExtraction'])return c.demander||router.createUrlTree(['/annuaire/annuaire']);
+    if(c.bibliotheque)return true;
+    return router.createUrlTree([c.demander?'/informatique/demandes-extraction':'/annuaire/annuaire']);
+  }),catchError(e=>of(router.createUrlTree([e.status===401?'/login':'/annuaire/annuaire']))));
 };

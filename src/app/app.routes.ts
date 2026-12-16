@@ -30,6 +30,7 @@ export const routes: Routes = [
   { path: 'annuaire/annuaire', loadComponent: () => import('./pages/annuaire-global/annuaire-global.component').then(m => m.AnnuaireGlobalComponent), canActivate: [authGuard] },
   { path: 'informatique/plateformes', loadComponent: () => import('./pages/plateformes-catalogue/plateformes-catalogue.component').then(m => m.PlateformesCatalogueComponent), canActivate: [authGuard, plateformesGuard] },
   { path: 'informatique/extractions', loadComponent: () => import('./pages/extractions/extractions.component').then(m => m.ExtractionsComponent), canActivate: [authGuard, extractionsGuard] },
+  { path: 'informatique/demandes-extraction', data: { demandesExtraction: true }, loadComponent: () => import('./pages/extractions/extractions.component').then(m => m.ExtractionsComponent), canActivate: [authGuard, extractionsGuard] },
   { path: 'informatique/plateformes/:id', loadComponent: () => import('./pages/plateformes-catalogue/plateformes-catalogue.component').then(m => m.PlateformesCatalogueComponent), canActivate: [authGuard, plateformesGuard] },
   { path: 'habilitations/plateformes', redirectTo: 'informatique/plateformes', pathMatch: 'full' },
   { path: 'habilitations/fiches', loadComponent: () => import('./pages/habilitations-fiches/habilitations-fiches.component').then(m => m.HabilitationsFichesComponent), canActivate: [authGuard, habilitationsFeatureGuard] },
