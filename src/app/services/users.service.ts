@@ -29,6 +29,8 @@ export interface BaUserDto {
   roles?: BaRoleDto[];
   matricule?: string;
   fonction?: string;
+  codeFonctionMetier?: string;
+  intitulePoste?: string;
   emailPro?: string;
   telephoneFixe?: string;
   telephoneMobile?: string;
@@ -76,13 +78,15 @@ export class UsersService {
   }
 
   createUser(user: BaUserDto): Observable<BaUserDto|void> {
-    return this.http.post<BaUserDto>(this.baseUrl, user);
+    const {intitulePoste, ...payload} = user;
+    return this.http.post<BaUserDto>(this.baseUrl, payload);
   }
 
   resetAccess(user:BaUserDto,motif:string){return this.http.post<TemporaryCredential>(`${this.baseUrl}/${encodeURIComponent(user.id!)}/initialiser-acces`,{version:user.version,motif});}
 
   updateUser(code: string, user: BaUserDto): Observable<void> {
-    return this.http.put<void>(`${this.baseUrl}/${code}`, user);
+    const {intitulePoste, ...payload} = user;
+    return this.http.put<void>(`${this.baseUrl}/${code}`, payload);
   }
 
   deleteUser(code: string): Observable<string> {

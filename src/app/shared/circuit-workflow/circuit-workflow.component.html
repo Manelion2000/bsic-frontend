@@ -10,12 +10,30 @@
     <button type="button" class="btn btn--primary" (click)="simulate()" [disabled]="busy || !working?.id || !agentId">{{busy?'Chargement…':'Afficher le parcours'}}</button>
   </div>
   <div class="workflow-layout" [class.has-details]="!!selectedNode">
-    <section class="workflow-canvas" aria-label="Ordre des étapes">
+    <section class="workflow-canvas" aria-label="Ordre des étapes" bsicDragBoard data-scroll (boardDrop)="insertValidator($event)">
+      <section class="validator-tray" *ngIf="editable" aria-label="Ajouter un validateur">
+        <strong>Nouvelle étape</strong>
+        <p>Glissez une fonction ou un agent dans le parcours. Un clic ajoute l’étape à la fin.</p>
+        <div class="tokens">
+          <button *ngFor="let fn of config?.fonctions" type="button" draggable="true" data-kind="function" [attr.data-item]="fn"
+            (click)="insertValidator({kind:'function',item:fn,target:'end',after:false})" [disabled]="busy || nodes.length>=30">
+            ⠿ {{functionName(fn)}}
+          </button>
+        </div>
+        <input type="search" [(ngModel)]="agentSearch" aria-label="Rechercher un agent" placeholder="Rechercher un agent…" [disabled]="busy">
+        <div class="tokens" *ngIf="agentSearch.trim()">
+          <button *ngFor="let a of matchingAgents" type="button" draggable="true" data-kind="agent" [attr.data-item]="a.id"
+            (click)="insertValidator({kind:'agent',item:a.id,target:'end',after:false})" [disabled]="busy || nodes.length>=30">
+            ⠿ {{a.nom}}
+          </button>
+          <small *ngIf="!matchingAgents.length">Aucun agent trouvé.</small>
+        </div>
+      </section>
       <p class="canvas-hint">{{editable?'Glissez la poignée · Cliquez sur une étape':'Cliquez sur une étape pour voir ses détails'}}</p>
       <ng-container *ngIf="nodes.length; else emptyWorkflow">
         <div class="terminal"><span class="terminal-dot"></span>Soumission</div><div class="connector" aria-hidden="true"></div>
         <ol class="workflow-chain">
-          <li *ngFor="let node of nodes; let i=index; trackBy: trackNode" class="workflow-node" [attr.data-workflow-index]="i"
+          <li *ngFor="let node of nodes; let i=index; trackBy: trackNode" class="workflow-node" [attr.data-workflow-index]="i" [attr.data-target]="editable ? i : null" data-accept="function agent" data-split="function agent"
               [class.selected]="node.key===selectedKey" [class.drop-target]="dropIndex===i" [class.dragging]="dragIndex===i"
               [class.approved]="node.state==='VALIDEE'" [class.current]="node.state==='COURANTE'" [class.rejected]="node.state==='REJETEE'"
               (dragover)="dragOver($event,i)" (drop)="drop($event,i)">
@@ -32,8 +50,8 @@
         </ol>
         <div class="connector" aria-hidden="true"></div><div class="terminal"><span class="terminal-dot finish"></span>Décision finale</div>
       </ng-container>
-      <ng-template #emptyWorkflow><div class="workflow-empty"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="20" y="3" width="24" height="14" rx="4"/><path d="M32 17v13m-15 0h30M17 30v10m30-10v10"/><rect x="5" y="40" width="24" height="17" rx="4"/><rect x="35" y="40" width="24" height="17" rx="4"/></svg><h3>{{readOnly?'Aucune étape à afficher':hierarchical?'Parcours de l’agent':'Votre première étape'}}</h3><p *ngIf="!readOnly">{{hierarchical?'Choisissez un agent pour afficher son circuit réel.':'Ajoutez une étape pour commencer.'}}</p><p *ngIf="hierarchical && !readOnly && !working?.id" class="muted">Enregistrez le circuit dans le studio avant de l’afficher.</p></div></ng-template>
-      <button *ngIf="editable" type="button" class="add-node" (click)="addStep()" [disabled]="busy || nodes.length>=30">＋ Ajouter une étape</button>
+      <ng-template #emptyWorkflow><div class="workflow-empty" data-target="end" data-accept="function agent"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="20" y="3" width="24" height="14" rx="4"/><path d="M32 17v13m-15 0h30M17 30v10m30-10v10"/><rect x="5" y="40" width="24" height="17" rx="4"/><rect x="35" y="40" width="24" height="17" rx="4"/></svg><h3>{{readOnly?'Aucune étape à afficher':hierarchical?'Parcours de l’agent':'Votre première étape'}}</h3><p *ngIf="!readOnly">{{hierarchical?'Choisissez un agent pour afficher son circuit réel.':'Ajoutez une étape pour commencer.'}}</p><p *ngIf="hierarchical && !readOnly && !working?.id" class="muted">Enregistrez le circuit dans le studio avant de l’afficher.</p></div></ng-template>
+      <button *ngIf="editable" type="button" class="add-node" data-target="end" data-accept="function agent" (click)="addStep()" [disabled]="busy || nodes.length>=30">＋ Ajouter une étape</button>
       <p *ngIf="hierarchical && nodes.length" class="canvas-hint">Ordre défini par l’organigramme</p>
     </section>
     <aside class="workflow-details" *ngIf="selectedNode as node" aria-label="Détails de l’étape">

@@ -1,0 +1,86 @@
+<section class="directory-management">
+  <header class="management-header">
+    <div>
+      <span class="eyebrow">Paramètres</span>
+      <h1>Fonctions métier</h1>
+      <p>Gérez les postes proposés lors de l’enregistrement des collaborateurs.</p>
+    </div>
+    <button class="btn btn--primary" (click)="open('edit')" [disabled]="loading">+ Nouvelle fonction</button>
+  </header>
+  <p class="feedback" *ngIf="feedback" role="status">{{feedback}}</p>
+  <div class="card register">
+    <div class="filters">
+      <label>Rechercher<input type="search" [(ngModel)]="query" placeholder="Code, libellé ou fonction…"></label>
+      <label>Fonction principale
+        <select [(ngModel)]="level"><option value="">Toutes les fonctions</option>
+          <option *ngFor="let f of levels" [value]="f">{{label(f)}}</option>
+        </select>
+      </label>
+      <label>Statut
+        <select [(ngModel)]="status">
+          <option value="">Tous les statuts</option><option value="active">Actives</option><option value="inactive">Inactives</option>
+        </select>
+      </label>
+    </div>
+    <p class="error" role="alert" *ngIf="error">{{error}} <button class="btn btn--outline" (click)="load()">Réessayer</button></p>
+    <p class="loading" *ngIf="loading">Chargement des fonctions…</p>
+    <ng-container *ngIf="!loading && !error">
+      <ng-container *ngIf="filtered as rows">
+        <p class="register-summary">{{rows.length}} fonction(s) sur {{jobs.length}}</p>
+        <div class="table-scroll" *ngIf="rows.length">
+          <table class="table">
+            <thead><tr><th>Fonction métier</th><th>Fonction principale</th><th>Comptes</th><th>Statut</th><th>Actions</th></tr></thead>
+            <tbody><tr *ngFor="let m of rows">
+              <td><strong>{{m.libelle}}</strong><small>{{m.code}}</small></td>
+              <td>{{label(m.fonction)}}</td><td>{{m.affectations}}</td>
+              <td><span class="status" [class.off]="!m.actif">{{m.actif ? 'Active' : 'Inactive'}}</span></td>
+              <td><div class="commands">
+                <ng-container *ngIf="!reserved(m); else locked">
+                  <button (click)="open('edit',m)">Modifier</button>
+                  <button (click)="open('status',m)">{{m.actif ? 'Désactiver' : 'Réactiver'}}</button>
+                </ng-container>
+                <ng-template #locked><small>Réservée à la direction générale</small></ng-template>
+                <button (click)="open('history',m)">Historique</button>
+              </div></td>
+            </tr></tbody>
+          </table>
+        </div>
+        <p class="empty-state" *ngIf="!rows.length">Aucune fonction ne correspond aux critères.</p>
+      </ng-container>
+    </ng-container>
+  </div>
+</section>
+
+<dialog class="management-dialog" #dialog aria-labelledby="job-title" (cancel)="busy && $event.preventDefault()">
+  <form class="reference-form" (ngSubmit)="save()">
+    <h2 id="job-title">{{mode === 'history' ? 'Historique' : mode === 'status' ? (selected?.actif ? 'Désactiver la fonction' : 'Réactiver la fonction') : selected ? 'Modifier la fonction' : 'Nouvelle fonction métier'}}</h2>
+    <p *ngIf="selected">{{selected.code}} · {{selected.libelle}}</p>
+    <div *ngIf="mode === 'edit'" class="edit">
+      <label>Fonction principale
+        <select name="fonction" [(ngModel)]="principal" [disabled]="!!selected || busy">
+          <option *ngFor="let f of levels" [value]="f">{{label(f)}}</option>
+        </select>
+      </label>
+      <label>Libellé *
+        <input name="libelle" [(ngModel)]="name" required maxlength="120" [disabled]="busy" placeholder="Ex. Gestionnaire de crédit">
+      </label>
+      <small>{{selected ? 'Le nouveau libellé sera visible sur toutes les fiches associées.' : 'Le code est attribué à la création.'}}</small>
+    </div>
+    <p *ngIf="mode === 'status'">{{ selected?.actif ? 'Cette fonction ne sera plus proposée. Les ' + selected?.affectations + ' compte(s) associés conserveront leur affectation.' : 'Cette fonction sera à nouveau proposée pour les affectations.' }}</p>
+    <ng-container *ngIf="mode === 'history'">
+      <p *ngIf="busy">Chargement de l’historique…</p>
+      <ol><li *ngFor="let t of traces">
+        <strong>{{actions[t.action] || t.action}}</strong> · {{t.libelle}}
+        <span *ngIf="t.utilisateur"> · {{t.utilisateur}}</span>
+        <small>{{t.dateAction | date:'dd/MM/yyyy à HH:mm'}} · {{t.acteur}}</small>
+      </li></ol>
+    </ng-container>
+    <p *ngIf="dialogError" class="error" role="alert">{{dialogError}}</p>
+    <div class="form-actions">
+      <button type="button" class="btn btn--outline" (click)="dialog.close()" [disabled]="busy">{{mode === 'history' ? 'Fermer' : 'Annuler'}}</button>
+      <button *ngIf="mode !== 'history'" class="btn btn--primary" type="submit" [disabled]="busy || !name.trim()">
+        {{busy ? 'Enregistrement…' : mode === 'status' ? 'Confirmer' : 'Enregistrer'}}
+      </button>
+    </div>
+  </form>
+</dialog>

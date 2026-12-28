@@ -1,0 +1,74 @@
+<article>
+  <div class="bar">
+    <h2>{{report?'Pilotage RH':'Calendrier des présences'}}</h2>
+    <div class="bar" *ngIf="report">
+      <a routerLink="/reporting/rh-dashboard">Tableau de bord détaillé</a>
+      <button [disabled]="!ready" (click)="export('xlsx')">Excel</button>
+      <button [disabled]="!ready" (click)="export('pdf')">PDF</button>
+    </div>
+  </div>
+  <form class="filters" (ngSubmit)="load()" (input)="ready=false">
+    <div class="bar" *ngIf="!report">
+      <button type="button" aria-label="Mois précédent" (click)="changeMonth(-1)">‹</button>
+      <input type="month" name="month" aria-label="Mois" [(ngModel)]="month" (ngModelChange)="changeMonth()">
+      <button type="button" aria-label="Mois suivant" (click)="changeMonth(1)">›</button>
+    </div>
+    <ng-container *ngIf="report">
+      <label>Du<input type="date" name="start" [(ngModel)]="start"></label>
+      <label>Au<input type="date" name="end" [(ngModel)]="end"></label>
+      <label>Type<select name="family" [(ngModel)]="famille"><option value="">Tous</option><option value="SORTIE">Sortie</option><option value="ABSENCE">Absence</option></select></label>
+      <label>Statut<select name="state" [(ngModel)]="statut"><option value="">Tous</option><option *ngFor="let s of ['EN_ATTENTE','VALIDEE','REJETEE','ANNULEE','A_CORRIGER']" [value]="s">{{label(s)}}</option></select></label>
+    </ng-container>
+    <input type="search" aria-label="Agent" name="agent" placeholder="Agent" [(ngModel)]="search">
+    <input aria-label="Direction" name="direction" placeholder="Direction" [(ngModel)]="direction">
+    <input aria-label="Service" name="service" placeholder="Service" [(ngModel)]="service">
+    <input aria-label="Agence" name="agence" placeholder="Agence" [(ngModel)]="agence">
+    <button class="primary" [disabled]="loading">Actualiser</button>
+  </form>
+  <p role="alert" class="error" *ngIf="error">{{error}}</p>
+  <p *ngIf="loading">Chargement…</p>
+  <p *ngIf="!loading&&!ready&&!error">Actualisez pour appliquer les filtres.</p>
+  <ng-container *ngIf="ready&&!report">
+    <p class="legend"><b>A</b> Absence · <b>M / PM</b> Matin ou après-midi · <b>S</b> Sortie · <b>C</b> Congé · <b>?</b> En attente · <b>—</b> Aucune indisponibilité déclarée</p>
+    <div class="summary" *ngIf="selected as s">
+      <strong>{{s.agent.nom}} · {{s.date | date:'dd/MM/yyyy'}}</strong>
+      <div *ngFor="let e of s.events">{{label(e.famille)}} · {{label(e.statut)}} · {{e.depart?clock(e.depart)+' – '+clock(e.retourPrevu):label(e.portion)}}</div>
+    </div>
+    <div class="scroll" tabindex="0" aria-label="Calendrier mensuel">
+      <table class="calendar">
+        <thead><tr><th>Agent</th><th *ngFor="let day of dates" [class.today]="day===today">{{day|date:'EE'}}<br>{{day|date:'dd'}}</th></tr></thead>
+        <tbody><tr *ngFor="let line of lines"><th>{{line.person.nom}}<small>{{line.person.service}}</small></th>
+          <td *ngFor="let day of dates" [class.today]="day===today">
+            <button *ngIf="line.byDay[day].length;else none" (click)="selected={agent:line.person,date:day,events:line.byDay[day]}"
+              [attr.aria-label]="line.person.nom+' '+day+' · Détail'"><span *ngFor="let event of line.byDay[day]" [attr.data-kind]="code(event)">{{code(event)}}</span></button>
+            <ng-template #none>—</ng-template>
+          </td></tr></tbody>
+      </table>
+    </div>
+  </ng-container>
+  <ng-container *ngIf="ready&&report">
+    <div class="metrics">
+      <div><b>{{absent}}</b>En absence maintenant</div><div><b>{{out}}</b>En sortie sans retour</div>
+      <div><b>{{late}}</b>Retours tardifs ou attendus en retard</div>
+      <div><b>{{average<0?'—':hours(average)}}</b>Délai moyen d’approbation</div>
+      <div><b>{{totalDays}} j</b>Absences validées</div><div><b>{{hours(totalMinutes)}}</b>Sorties autorisées</div>
+      <div><b>{{blocked}}</b>Circuits bloqués</div><div><b>{{overdue}}</b>Délais dépassés</div>
+    </div>
+    <small>Les indicateurs portent sur la sélection. Les heures correspondent aux créneaux approuvés et les jours aux absences validées dans la période.</small>
+    <h3>Répartition</h3>
+    <select aria-label="Regrouper" [(ngModel)]="group" (ngModelChange)="regroup()"><option value="direction">Par direction</option><option value="service">Par service</option><option value="agence">Par agence</option></select>
+    <div class="scroll"><table><thead><tr><th>Structure</th><th>Absences</th><th>Sorties</th></tr></thead>
+      <tbody><tr *ngFor="let g of groups"><td>{{g.name}}</td><td>{{g.days}} j</td><td>{{hours(g.minutes)}}</td></tr></tbody></table></div>
+    <h3>Cumul par agent</h3>
+    <div class="scroll"><table><thead><tr><th>Agent</th><th>Service</th><th>Absences</th><th>Sorties</th><th>Retards</th></tr></thead>
+      <tbody><tr *ngFor="let l of lines"><td>{{l.person.nom}}</td><td>{{l.person.service}}</td><td>{{l.days}} j</td><td>{{hours(l.minutes)}}</td><td>{{l.late}}</td></tr></tbody></table></div>
+    <h3>Registre des demandes</h3>
+    <div class="scroll"><table><thead><tr><th>Agent</th><th>Type</th><th>Période</th><th>Statut</th><th>Étape ou retour</th><th>Suivi</th></tr></thead>
+      <tbody><tr *ngFor="let e of events"><td>{{people.get(e.agent)?.nom}}</td><td>{{label(e.famille)}}</td>
+        <td>{{e.debut|date:'dd/MM/yyyy'}} {{e.depart?clock(e.depart)+' – '+clock(e.retourPrevu):label(e.portion)}} <span *ngIf="e.fin!==e.debut"> au {{e.fin|date:'dd/MM/yyyy'}}</span></td>
+        <td>{{label(e.statut)}}</td><td>{{e.etape|| (e.retourEffectif|date:'dd/MM/yyyy HH:mm':'UTC')||'—'}}</td>
+        <td>{{e.enCours?'En cours ':''}}{{e.bloque?'Bloqué ':''}}{{e.depasse?'Délai dépassé ':''}}{{e.retard?'Retour en retard':''}}</td>
+      </tr></tbody></table></div>
+  </ng-container>
+  <p *ngIf="ready&&!lines.length">Aucun résultat pour cette sélection.</p>
+</article>

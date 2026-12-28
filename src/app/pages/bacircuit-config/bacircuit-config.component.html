@@ -1,395 +1,128 @@
-<div class="bacircuit-config-page">
-  <!-- Header -->
-  <div class="page-header">
-    <div class="page-header__content">
-      <div class="breadcrumb">
-        <button class="breadcrumb-link" (click)="goBack()">← Circuits</button>
-        <span class="breadcrumb-separator">/</span>
-        <span class="breadcrumb-current">Configuration</span>
-      </div>
-      <h1 class="page-header__title">{{ circuitId ? 'Modifier' : 'Créer' }} un Circuit</h1>
-      <p class="page-header__subtitle">Configuration détaillée du circuit de validation</p>
+<section class="editor" [attr.aria-busy]="loading || saving">
+  <header class="bar">
+    <div>
+      <button class="back" (click)="goBack()">← Circuits de validation</button>
+      <h1>{{circuitId ? 'Modifier le circuit' : 'Nouveau circuit'}}</h1>
     </div>
-    <div class="page-header__actions">
-      <button class="btn btn--outline" (click)="showTemplateSelector = !showTemplateSelector">
-        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
-          <line x1="9" y1="9" x2="15" y2="9"/>
-          <line x1="9" y1="15" x2="15" y2="15"/>
-        </svg>
-        Templates
-      </button>
-      <button class="btn btn--outline" (click)="duplicateCircuit()" *ngIf="circuitId">
-        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
-          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
-        </svg>
-        Dupliquer
-      </button>
-      <button class="btn btn--outline" (click)="exportCircuit()">
-        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-          <polyline points="7 10 12 15 17 10"/>
-          <line x1="12" y1="15" x2="12" y2="3"/>
-        </svg>
-        Exporter
-      </button>
-      <button class="btn btn--primary" (click)="saveCircuit()" [disabled]="saving">
-        {{ saving ? 'Sauvegarde...' : 'Sauvegarder' }}
+    <div class="actions">
+      <button class="tool" *ngIf="circuitId" (click)="testCircuit()" [disabled]="loading || saving">Tester la version enregistrée</button>
+      <button class="tool" *ngIf="circuitId" (click)="duplicateCircuit()" [disabled]="loading || saving">Dupliquer</button>
+      <button class="tool" (click)="exportCircuit()" [disabled]="loading">Exporter</button>
+      <button class="btn btn--primary" (click)="saveCircuit()" [disabled]="saving || loading || (!!circuitId && !circuit)">
+        {{saving ? 'Enregistrement…' : 'Enregistrer'}}
       </button>
     </div>
-  </div>
-
-  <!-- Template Selector -->
-  <div class="template-selector" *ngIf="showTemplateSelector">
-    <div class="card">
-      <div class="card-header">
-        <h3 class="card-title">Sélectionner un Template</h3>
-        <p class="card-subtitle">Choisissez un template prédéfini pour démarrer rapidement</p>
-      </div>
-      <div class="card-body">
-        <div class="templates-grid">
-          <div class="template-card" 
-               *ngFor="let template of templates" 
-               (click)="applyTemplate(template)">
-            <div class="template-header">
-              <h4 class="template-title">{{ template.nom }}</h4>
-              <span class="template-badge" *ngIf="template.estParDefaut">Par défaut</span>
-            </div>
-            <p class="template-description">{{ template.description }}</p>
-            <div class="template-preview">
-              <div class="template-etapes">
-                <span class="etape-count">{{ template.etapes.length }} étapes</span>
-                <div class="etape-flow">
-                  <span *ngFor="let etape of template.etapes; let last = last" 
-                        class="etape-preview">{{ etape.libelle }}
-                    <span class="flow-arrow" *ngIf="!last">→</span>
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+  </header>
+  <p role="status" *ngIf="loading">Chargement du circuit…</p>
+  <p role="alert" *ngIf="circuitId && !loading && !circuit">Le circuit est indisponible. <button class="tool" (click)="loadCircuit()">Réessayer</button></p>
+  <fieldset *ngIf="!loading && (!circuitId || circuit)" [disabled]="saving">
+    <div class="metadata">
+      <label>Nom du circuit<input [(ngModel)]="circuitForm.nomCircuit" maxlength="150" required placeholder="Ex. Accès au réseau interne"></label>
+      <label>Statut<select [(ngModel)]="circuitForm.statut">
+        <option value="EN_CONFIGURATION">En configuration</option><option value="ACTIF">Actif</option><option value="INACTIF">Inactif</option>
+      </select></label>
+      <details><summary>Description et plateformes ({{plateformes.length}})</summary>
+        <label>Description<textarea [(ngModel)]="circuitForm.description" maxlength="2000" rows="3"></textarea></label>
+        <p *ngFor="let p of plateformes">{{p.code}} · {{p.nom}}</p>
+        <p *ngIf="!plateformes.length">Les plateformes pourront être affectées après activation.</p>
+      </details>
     </div>
-  </div>
 
-  <!-- Configuration Form -->
-  <div class="config-form">
-    <div class="card">
-      <div class="card-header">
-        <h3 class="card-title">Informations Générales</h3>
-      </div>
-      <div class="card-body">
-        <form class="form">
-          <div class="form-grid">
-            <div class="form-field">
-              <label class="form-field__label">Nom du Circuit *</label>
-              <input type="text" class="form-field__input" 
-                     [(ngModel)]="circuitForm.nomCircuit" 
-                     name="nomCircuit" 
-                     placeholder="Ex: Circuit Standard DIT-DRH-DGA-DG" 
-                     required>
-            </div>
-            <div class="form-field">
-              <label class="form-field__label">Plateforme (optionnel)</label>
-              <select class="form-field__input" 
-                      [(ngModel)]="circuitForm.plateformeId" 
-                      name="plateformeId" 
-                      (change)="onPlateformeChange()">
-                <option value="">Sélectionner une plateforme</option>
-                <option *ngFor="let plateforme of plateformes" [value]="plateforme.id">
-                  {{ plateforme.nom }}
-                </option>
-              </select>
-            </div>
-          </div>
-          
-          <div class="form-field">
-            <label class="form-field__label">Description</label>
-            <textarea class="form-field__input" 
-                      [(ngModel)]="circuitForm.description" 
-                      name="description" 
-                      rows="3"
-                      placeholder="Description détaillée du circuit de validation..."></textarea>
-          </div>
-
-          <div class="form-field">
-            <label class="form-field__label">Statut</label>
-            <select class="form-field__input" [(ngModel)]="circuitForm.statut" name="statut">
-              <option value="EN_CONFIGURATION">En configuration</option>
-              <option value="ACTIF">Actif</option>
-              <option value="INACTIF">Inactif</option>
-            </select>
-          </div>
-        </form>
-      </div>
-    </div>
-  </div>
-
-  <!-- Étapes Configuration -->
-  <div class="etapes-config">
-    <div class="card">
-      <div class="card-header">
-        <div class="etapes-header">
-          <h3 class="card-title">Étapes de Validation</h3>
-          <div class="etapes-actions">
-            <button class="btn btn--ghost btn--small" (click)="testCircuit()">
-              <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <polygon points="5 3 19 12 5 21 5 3"/>
-              </svg>
-              Tester
-            </button>
-            <button class="btn btn--primary btn--small" (click)="addEtape()">
-              <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <line x1="12" y1="5" x2="12" y2="19"/>
-                <line x1="5" y1="12" x2="19" y2="12"/>
-              </svg>
-              Ajouter une étape
-            </button>
-          </div>
+    <div class="board" bsicDragBoard (boardDrop)="onBoardDrop($event)">
+      <aside class="library">
+        <h2>Annuaire</h2>
+        <div class="tabs">
+          <button [attr.aria-pressed]="group==='structures'" (click)="group='structures'; search=''">Structures</button>
+          <button [attr.aria-pressed]="group==='validateurs'" (click)="group='validateurs'; search=''">Validateurs</button>
         </div>
-      </div>
-      <div class="card-body">
-        <!-- Étapes List -->
-        <div class="etapes-list" *ngIf="circuitForm.etapesConfig.length > 0">
-          <div class="etapes-container">
-            <div class="etape-config-item" 
-                 *ngFor="let etape of circuitForm.etapesConfig; let i = index"
-                 [class.dragging]="draggedIndex === i"
-                 draggable="true"
-                 (dragstart)="onDragStart($event, etape, i)"
-                 (dragover)="onDragOver($event)"
-                 (drop)="onDrop($event, i)">
-              
-              <!-- Drag Handle -->
-              <div class="etape-drag-handle">
-                <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <circle cx="12" cy="5" r="1"/>
-                  <circle cx="12" cy="12" r="1"/>
-                  <circle cx="12" cy="19" r="1"/>
-                </svg>
-              </div>
-
-              <!-- Étape Order -->
-              <div class="etape-order">
-                <span class="order-number">{{ i + 1 }}</span>
-              </div>
-
-              <!-- Étape Content -->
-              <div class="etape-content">
-                <div class="etape-main-info">
-                  <div class="form-field">
-                    <select class="form-field__input"
-                            [(ngModel)]="etape.idEtapeDefinition"
-                            (ngModelChange)="onEtapeDefinitionChange(etape)"
-                            name="definition_{{i}}">
-                      <option value="">{{ etape.type === 'SERVICE' ? 'Selectionner un service' : 'Selectionner un departement' }}</option>
-                      <option *ngFor="let definition of getDefinitionsForEtape(etape)"
-                              [value]="definition.id">
-                        {{ definition.label }}
-                      </option>
-                    </select>
-                    <small class="form-help" *ngIf="getDefinitionsForEtape(etape).length === 0">
-                      Aucune option disponible pour ce type.
-                    </small>
-                  </div>
-                  <div class="form-field">
-                    <input type="text" class="form-field__input" 
-                           [(ngModel)]="etape.libelle" 
-                           name="libelle_{{i}}"
-                           placeholder="Nom de l'étape">
-                  </div>
-                  
-                  <div class="etape-meta">
-                    <select class="form-field__input small" 
-                            [(ngModel)]="etape.type" 
-                            (ngModelChange)="onEtapeTypeChange(etape)"
-                            name="type_{{i}}">
-                      <option value="DEPARTEMENT">Département</option>
-                      <option value="SERVICE">Service</option>
-                    </select>
-                    
-                    <input type="text" class="form-field__input small" 
-                           [(ngModel)]="etape.fonctionRequise" 
-                           name="fonction_{{i}}"
-                           placeholder="Fonction requise">
-
-                    <select class="form-field__input small"
-                            [(ngModel)]="etape.roleId"
-                            name="role_{{i}}">
-                      <option value="">Role optionnel</option>
-                      <option *ngFor="let role of roles" [value]="role.id">
-                        {{ role.nom }}
-                      </option>
-                    </select>
-                  </div>
-                </div>
-
-                <div class="etape-details">
-                  <div class="detail-row">
-                    <div class="form-field small">
-                      <label class="form-field__label">Délai (jours)</label>
-                      <input type="number" class="form-field__input" 
-                             [(ngModel)]="etape.delaiValidation" 
-                             name="delai_{{i}}"
-                             min="1" max="30">
-                    </div>
-                    
-                    <div class="form-field small">
-                      <label class="form-field__checkbox">
-                        <input type="checkbox" 
-                               [(ngModel)]="etape.obligatoire" 
-                               name="obligatoire_{{i}}">
-                        <span class="checkbox-indicator"></span>
-                        <span class="checkbox-label">Obligatoire</span>
-                      </label>
-                    </div>
-                  </div>
-                  
-                  <div class="form-field">
-                    <label class="form-field__label">Conditions</label>
-                    <textarea class="form-field__input" 
-                              [(ngModel)]="etape.conditions" 
-                              name="conditions_{{i}}"
-                              rows="2"
-                              placeholder="Conditions spécifiques (optionnel)"></textarea>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Étape Actions -->
-              <div class="etape-actions">
-                <div class="move-controls">
-                  <button class="btn btn--ghost btn--small" 
-                          (click)="moveEtapeUp(i)" 
-                          [disabled]="i === 0"
-                          title="Monter">
-                    <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <polyline points="18 15 12 9 6 15"/>
-                    </svg>
-                  </button>
-                  <button class="btn btn--ghost btn--small" 
-                          (click)="moveEtapeDown(i)" 
-                          [disabled]="i === circuitForm.etapesConfig.length - 1"
-                          title="Descendre">
-                    <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <polyline points="6 9 12 15 18 9"/>
-                    </svg>
-                  </button>
-                </div>
-                
-                <button class="btn btn--ghost btn--small btn--danger" 
-                        (click)="removeEtape(i)"
-                        title="Supprimer">
-                  <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <line x1="18" y1="6" x2="6" y2="18"/>
-                    <line x1="6" y1="6" x2="18" y2="18"/>
-                  </svg>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Empty State -->
-        <div class="empty-etapes" *ngIf="circuitForm.etapesConfig.length === 0">
-          <div class="empty-state">
-            <div class="empty-state__icon">
-              <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="12" r="10"/>
-                <line x1="12" y1="8" x2="12" y2="12"/>
-                <line x1="12" y1="16" x2="12.01" y2="16"/>
-              </svg>
-            </div>
-            <h3 class="empty-state__title">Aucune étape configurée</h3>
-            <p class="empty-state__text">Ajoutez des étapes pour configurer votre circuit de validation</p>
-            <button class="btn btn--primary" (click)="addEtape()">
-              Ajouter la première étape
-            </button>
-          </div>
-        </div>
-        <div class="card" *ngIf="circuitForm.etapesConfig.length > 0" style="margin-top: 16px;">
-          <div class="card-header">
-            <h4 class="card-title">Recapitulatif des etapes</h4>
-          </div>
-          <div class="card-body">
-            <div class="table-responsive">
-              <table class="table">
-                <thead>
-                  <tr>
-                    <th>Ordre</th>
-                    <th>Type</th>
-                    <th>Element selectionne</th>
-                    <th>Role</th>
-                    <th>Statut</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr *ngFor="let etape of circuitForm.etapesConfig">
-                    <td>{{ etape.ordre }}</td>
-                    <td>{{ etape.type }}</td>
-                    <td>
-                      <span *ngIf="etape.type === 'DEPARTEMENT'">{{ etape.nomDepartement || '-' }}</span>
-                      <span *ngIf="etape.type === 'SERVICE'">{{ etape.nomService || '-' }}</span>
-                    </td>
-                    <td>{{ getRoleLabel(etape) }}</td>
-                    <td>
-                      <span class="badge badge--orange" *ngIf="!etape.idEtapeDefinition">Incomplet</span>
-                      <span class="badge" *ngIf="etape.idEtapeDefinition">Complet</span>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-        <div class="form-actions" *ngIf="circuitForm.etapesConfig.length > 0" style="margin-top: 16px;">
-          <button class="btn btn--primary" type="button" (click)="finalizeCircuit()" [disabled]="saving">
-            {{ saving ? 'Finalisation...' : 'Valider et finaliser le circuit' }}
+        <input type="search" aria-label="Filtrer l’annuaire" placeholder="Nom ou code…" [(ngModel)]="search">
+        <p class="hint">{{group==='structures' ? 'Glissez une structure dans le parcours ou cliquez pour l’ajouter.' : 'Déposez un rôle ou une fonction sur une étape, ou cliquez pour modifier la sélection.'}}</p>
+        <div class="resources" data-scroll>
+          <button class="resource" *ngFor="let r of resources; trackBy:resourceKey"
+                  [disabled]="used(r)" [attr.draggable]="!used(r)" [attr.data-kind]="r.kind" [attr.data-item]="r.id"
+                  [attr.aria-label]="r.label + ' · ' + r.detail" (click)="addResource(r)">
+            <span class="grip" aria-hidden="true">⠿</span>
+            <span class="resource-text"><strong>{{r.label}}</strong><small>{{r.kind==='SERVICE' ? 'Service · ' : r.kind==='DEPARTEMENT' ? 'Dépt. · ' : ''}}{{r.detail}}</small></span>
+            <span aria-hidden="true">{{used(r) ? '✓' : '+'}}</span>
           </button>
+          <p *ngIf="!resources.length" class="hint">Aucun résultat dans cet onglet.</p>
         </div>
-      </div>
-    </div>
-  </div>
+      </aside>
 
-  <!-- Preview Section -->
-  <div class="preview-section" *ngIf="circuitForm.etapesConfig.length > 0">
-    <div class="card">
-      <div class="card-header">
-        <h3 class="card-title">Aperçu du Circuit</h3>
-      </div>
-      <div class="card-body">
-        <div class="circuit-preview">
-          <div class="circuit-flow">
-            <div class="flow-step" 
-                 *ngFor="let etape of circuitForm.etapesConfig; let last = last"
-                 [class]="getTypeClass(etape.type)">
-              <div class="step-number">{{ etape.ordre }}</div>
-              <div class="step-content">
-                <h4 class="step-title">{{ etape.libelle }}</h4>
-                <p class="step-details">
-                  {{ etape.type }} • {{ etape.fonctionRequise || 'Non spécifié' }}
-                </p>
-                <div class="step-meta">
-                  <span class="step-delay">{{ etape.delaiValidation }} jours</span>
-                  <span class="step-required" *ngIf="etape.obligatoire">Obligatoire</span>
-                </div>
+      <section class="canvas">
+        <div class="canvas-head">
+          <div><h2>Parcours · {{steps.length}}</h2><small>{{incomplete ? incomplete + ' à compléter' : steps.length ? 'Étapes renseignées' : 'Aucune étape'}}</small></div>
+          <button class="tool" [disabled]="!canUndo" (click)="undo()" title="Annuler la dernière modification des étapes">↶ Annuler</button>
+        </div>
+        <div class="flow" data-scroll>
+          <div class="terminal"><i></i>Soumission</div>
+          <div data-target="0" data-accept="step DEPARTEMENT SERVICE" class="slot" *ngIf="steps.length"></div>
+          <ng-container *ngFor="let s of steps; let i=index">
+            <article [id]="'step-'+s.ordre" [attr.data-target]="i" data-accept="step DEPARTEMENT SERVICE role fonction"
+                     [attr.data-split]="s.idEtapeDefinition ? 'step DEPARTEMENT SERVICE' : 'step'"
+                     [class.selected]="s===selected" [class.inactive]="s.actif===false" class="node">
+              <button class="handle" draggable="true" data-kind="step" [attr.data-item]="s.id"
+                      [attr.aria-label]="'Déplacer '+s.libelle" title="Glisser pour déplacer" (click)="selected=s"
+                      (keydown.arrowup)="$event.preventDefault();move(i,i-1)" (keydown.arrowdown)="$event.preventDefault();move(i,i+1)">⠿</button>
+              <button class="node-main" [attr.aria-pressed]="s===selected" (click)="selected=s">
+                <span class="number">{{s.ordre}}</span>
+                <span class="node-label"><strong>{{s.libelle}}</strong>
+                  <small *ngIf="!s.idEtapeDefinition" class="pending">Déposer une structure ici</small>
+                  <small *ngIf="s.idEtapeDefinition">{{s.type==='SERVICE' ? 'Service' : 'Département'}}{{s.delaiValidation ? ' · ' + s.delaiValidation + ' j' : ''}}</small>
+                  <span *ngIf="s.fonctionRequise" class="tag">{{labels[s.fonctionRequise] || s.fonctionRequise}}</span>
+                  <span *ngIf="s.roleId" class="tag">{{getRoleLabel(s)}}</span>
+                  <small *ngIf="!s.fonctionRequise && !s.roleId" class="pending">Validateur à choisir</small>
+                  <small *ngIf="s.actif===false">Inactive</small>
+                </span>
+              </button>
+              <div class="arrows">
+                <button [disabled]="!i" (click)="move(i,i-1)" [attr.aria-label]="'Monter '+s.libelle">↑</button>
+                <button [disabled]="i===steps.length-1" (click)="move(i,i+1)" [attr.aria-label]="'Descendre '+s.libelle">↓</button>
               </div>
-              <div class="flow-arrow" *ngIf="!last">
-                <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <polyline points="9 18 15 12 9 6"/>
-                </svg>
-              </div>
-            </div>
+            </article>
+            <div [attr.data-target]="i+1" data-accept="step DEPARTEMENT SERVICE" class="slot"></div>
+          </ng-container>
+          <button class="empty" data-target="end" data-accept="step DEPARTEMENT SERVICE" (click)="addEtape()">
+            <strong>＋ {{steps.length ? 'Ajouter une étape' : 'Ajouter la première étape'}}</strong>
+            <span>Déposez un département ou un service ici</span>
+          </button>
+          <div class="terminal finish"><i></i>Décision finale</div>
+        </div>
+        <div class="feedback" role="status" [class.pending]="warning">{{status || 'Les changements restent locaux jusqu’à l’enregistrement.'}}</div>
+      </section>
+
+      <aside class="settings" data-scroll>
+        <ng-container *ngIf="selected as s; else noSelection">
+          <div class="settings-title"><h2>Étape {{s.ordre}}</h2><span [class.pending]="missing(s)">{{missing(s) ? 'À compléter' : 'Renseignée'}}</span></div>
+          <label>Type de structure<select [ngModel]="s.type" (ngModelChange)="changeType(s,$event)">
+            <option value="DEPARTEMENT">Département</option><option value="SERVICE">Service</option>
+          </select></label>
+          <label>Structure<select [ngModel]="s.idEtapeDefinition" (ngModelChange)="changeStructure(s,$event)">
+            <option value="">Sélectionner</option>
+            <option *ngFor="let option of getDefinitionsForEtape(s)" [value]="option.id" [disabled]="duplicate(s,option.id)">{{option.label}}</option>
+          </select></label>
+          <div class="rule"><strong>Validateur</strong><small>Choisissez une fonction ou un rôle.</small></div>
+          <label>Fonction<select [ngModel]="s.fonctionRequise" (ngModelChange)="remember();s.fonctionRequise=$event">
+            <option [ngValue]="undefined">Aucune fonction</option>
+            <option *ngIf="s.fonctionRequise && !fonctions.includes(s.fonctionRequise)" [value]="s.fonctionRequise">{{s.fonctionRequise}}</option>
+            <option *ngFor="let fn of fonctions" [value]="fn">{{labels[fn]}}</option>
+          </select></label>
+          <label>Rôle<select [ngModel]="s.roleId" (ngModelChange)="remember();s.roleId=$event;s.roleLibelle=undefined">
+            <option [ngValue]="undefined">Aucun rôle</option><option *ngFor="let r of roles" [value]="r.id">{{r.nom}}</option>
+          </select></label>
+          <label>Délai en jours<input type="number" min="1" max="30" [ngModel]="s.delaiValidation" (ngModelChange)="remember();s.delaiValidation=$event"></label>
+          <div class="checks">
+            <label><input type="checkbox" [ngModel]="s.obligatoire" (ngModelChange)="remember();s.obligatoire=$event">Obligatoire</label>
+            <label><input type="checkbox" [ngModel]="s.actif!==false" (ngModelChange)="remember();s.actif=$event">Active</label>
           </div>
+          <label>Conditions<textarea rows="2" maxlength="1500" (focus)="remember()" [(ngModel)]="s.conditions"></textarea></label>
+          <button class="remove" (click)="removeEtape(s.ordre-1)">Retirer cette étape</button>
+        </ng-container>
+        <ng-template #noSelection><h2>Réglages de l’étape</h2><p class="hint">Ajoutez une structure pour choisir le validateur, le délai et les conditions.</p></ng-template>
+        <div class="rule"><strong>Modèles</strong>
+          <button class="tool" *ngFor="let t of templates" (click)="applyTemplate(t)">{{t.nom}} · {{t.etapes.length}} étapes</button>
         </div>
-      </div>
+      </aside>
     </div>
-  </div>
-
-  <!-- Loading -->
-  <div class="loading-overlay" *ngIf="loading">
-    <div class="loading-spinner"></div>
-  </div>
-</div>
+  </fieldset>
+</section>

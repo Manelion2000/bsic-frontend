@@ -8,6 +8,7 @@ import {
 } from '../../services/rh-demandes.service';
 import { AnnuaireService, BaAgenceDto, BaDepartementDto, BaServiceDto } from '../../services/annuaire.service';
 import { BaUserDto, UsersService } from '../../services/users.service';
+import {VisaConfirmation, VisaValidationComponent} from '../../shared/rh-circuit/visa-validation.component';
 import {RhCircuitComponent} from '../../shared/rh-circuit/rh-circuit.component';
 import {isAdministrator} from '../../services/administrator.guard';
 import {extractErrorMessage} from '../../shared/error.utils';
@@ -15,11 +16,13 @@ import {extractErrorMessage} from '../../shared/error.utils';
 @Component({
   selector: 'app-autorisation-sorties',
   standalone: true,
-  imports: [CommonModule, FormsModule, RhCircuitComponent],
+  imports: [CommonModule, FormsModule, RhCircuitComponent, VisaValidationComponent],
   templateUrl: './autorisation-sorties.component.html',
   styleUrl: './autorisation-sorties.component.scss'
 })
 export class AutorisationSortiesComponent implements OnInit {
+  aSigner?: BaAutorisationSortieDto;
+  derniereValidation?: BaAutorisationSortieDto;
   circuit?: RhCircuitDto;
   circuitLoading=false; circuitError='';
   get peutConfigurerCircuit(){return isAdministrator(this.currentUser || undefined);}
@@ -148,23 +151,19 @@ export class AutorisationSortiesComponent implements OnInit {
     this.form.idAgence = this.currentUser?.idAgence;
   }
 
-  valider(demande: BaAutorisationSortieDto): void {
-    if (!demande.id || !demande.circuit?.peutDecider || this.busy) {
-      return;
-    }
-    const commentaire = prompt('Commentaire de validation (facultatif) :');
-    if (commentaire === null) {
-      return;
-    }
+  valider(demande: BaAutorisationSortieDto, visa: VisaConfirmation): void {
+    if (this.aSigner !== demande || !demande.id || !demande.circuit?.peutDecider || this.busy) return;
     this.busy = true;
-    this.rhDemandesService.validerAutorisationSortie(demande.id, demande.circuit.etapeCourante, commentaire).subscribe({
+    this.rhDemandesService.validerAutorisationSortie(demande.id, demande.circuit.etapeCourante, visa.commentaire, visa.empreinte).subscribe({
       next: result => {
         this.busy = false;
+        this.aSigner = undefined;
+        this.derniereValidation = result;
         this.message = result.statutValidation === 'VALIDEE' ? 'Demande approuvée définitivement.' : 'Étape approuvée. La demande attend la validation suivante.';
         this.fermerDetails();
         this.reload();
       },
-      error: e => {this.busy = false; this.message = e?.error?.message || e?.error?.detail || 'Validation impossible.'; this.reload();}
+      error: e => {this.busy = false; this.aSigner = undefined; this.fermerDetails(); this.message = e?.error?.message || e?.error?.detail || 'Validation impossible.'; this.reload();}
     });
   }
 

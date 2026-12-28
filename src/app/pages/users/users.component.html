@@ -86,7 +86,7 @@
         [class.status-switcher__item--active]="statusView === 'INACTIVE'"
         (click)="setStatusView('INACTIVE')"
       >
-        <span class="status-switcher__label">Inactifs / verrouilles</span>
+        <span class="status-switcher__label">Inactifs / verrouillés</span>
         <span class="status-switcher__count">{{ inactiveUsersCount }}</span>
       </button>
     </div>
@@ -103,7 +103,9 @@
             <input
               type="text"
               class="search-input"
-              placeholder="Rechercher un utilisateur..."
+              placeholder="Nom, poste, agence…"
+              aria-label="Rechercher un utilisateur"
+              (ngModelChange)="pageIndex = 0"
               [(ngModel)]="searchTerm"
             />
             <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -147,7 +149,8 @@
               <td>
                 <div class="assignment-info">
                   <span>{{ user.codeDepartement || user.nomDepartement || '-' }}</span>
-                  <small>{{ user.nomService || 'Service non renseigne' }}</small>
+                  <small>{{ functionLabel(user.fonction) }}<ng-container *ngIf="user.intitulePoste"> · {{ user.intitulePoste }}</ng-container></small>
+                  <small *ngIf="user.nomService || user.nomAgence">{{ user.nomService }}{{ user.nomService && user.nomAgence ? ' · ' : '' }}{{ user.nomAgence }}</small>
                 </div>
               </td>
               <td>
@@ -209,16 +212,16 @@
     </section>
 
     <div class="form-overlay" *ngIf="showCreateForm || selectedId">
-      <section class="user-form-section">
+      <section class="user-form-section" role="dialog" aria-labelledby="user-form-title">
         <div class="form-container">
           <div class="form-header">
             <div>
               <span class="form-eyebrow">Compte utilisateur</span>
-              <h3 class="form-title">
-                {{ selectedId ? 'Modifier' : 'Creer' }} un utilisateur
+              <h3 class="form-title" id="user-form-title">
+                {{ selectedId ? 'Modifier' : 'Créer' }} un utilisateur
               </h3>
             </div>
-            <button class="btn btn--danger" (click)="resetForm()">
+            <button class="btn btn--danger" [disabled]="isSubmitting" (click)="resetForm()">
               <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <line x1="18" y1="6" x2="6" y2="18"/>
                 <line x1="6" y1="6" x2="18" y2="18"/>
@@ -228,100 +231,16 @@
           </div>
 
           <form #userForm="ngForm" (ngSubmit)="selectedId ? updateUser(userForm) : createUser(userForm)">
-          <div class="form-section">
-            <h4 class="form-section-title">Informations Generales</h4>
-            <div class="form-grid">
-              <div class="form-field">
-                <label class="form-field__label">Nom *</label>
-                <input type="text" class="form-field__input" [(ngModel)]="form.nom" name="nom" required>
-              </div>
-              <div class="form-field">
-                <label class="form-field__label">Prenom *</label>
-                <input type="text" class="form-field__input" [(ngModel)]="form.prenom" name="prenom" required>
-              </div>
-              <div class="form-field">
-                <label class="form-field__label">Email *</label>
-                <input type="email" class="form-field__input" [(ngModel)]="form.email" name="email" required>
-              </div>
-              <div class="form-field">
-                <label class="form-field__label">Telephone *</label>
-                <input type="tel" class="form-field__input" [(ngModel)]="form.telephone" name="telephone" required>
-              </div>
-              <div class="form-field">
-                <label class="form-field__label">Poste</label>
-                <input type="text" class="form-field__input" [(ngModel)]="form.telephoneFixe" name="telephoneFixe" placeholder="+226 25 00 00 00">
-              </div>
-              <div class="form-field">
-                <label class="form-field__label">Fonction</label>
-                <select class="form-field__input" [(ngModel)]="form.fonction" name="fonction" (ngModelChange)="onFonctionChange()">
-                  <option [ngValue]="undefined">Selectionner</option>
-                  <option value="AGENT">AGENT</option>
-                  <option value="CHEF_SERVICE">CHEF_SERVICE</option>
-                  <option value="DIRECTEUR">DIRECTEUR</option>
-                  <option value="DIRECTEUR_GENERAL_ADJOINT">DIRECTEUR_GENERAL_ADJOINT</option>
-                  <option value="DIRECTEUR_GENERAL">DIRECTEUR_GENERAL</option>
-                </select>
-              </div>
-              <div class="form-field" *ngIf="form.fonction !== 'DIRECTEUR_GENERAL'">
-                <label class="form-field__label">Departement <span *ngIf="requiresDepartmentSelection">*</span></label>
-                <select class="form-field__input" [(ngModel)]="form.idDepartement" name="idDepartement" [required]="requiresDepartmentSelection" (ngModelChange)="onDepartementChange()">
-                  <option [ngValue]="undefined">Selectionner</option>
-                  <option *ngFor="let dep of departements" [value]="dep.id">{{ dep.nom }}</option>
-                </select>
-              </div>
-              <div class="form-field" *ngIf="requiresServiceSelection">
-                <label class="form-field__label">Service <span *ngIf="form.fonction === 'AGENT'">*</span></label>
-                <select class="form-field__input" [(ngModel)]="form.idService" name="idService" [required]="form.fonction === 'AGENT'" [disabled]="!form.idDepartement" (ngModelChange)="onServiceChange()">
-                  <option [ngValue]="undefined">Selectionner</option>
-                  <option *ngFor="let service of filteredServices" [value]="service.id">{{ service.nom }}</option>
-                </select>
-              </div>
-              <div class="form-field">
-                <label class="form-field__label">Agence</label>
-                <select class="form-field__input" [(ngModel)]="form.idAgence" name="idAgence" [disabled]="!form.idDepartement">
-                  <option [ngValue]="undefined">Selectionner</option>
-                  <option *ngFor="let agence of filteredAgences" [value]="agence.id">{{ agence.nom }}</option>
-                </select>
-              </div>
-              <div class="form-field" *ngIf="form.fonction && form.fonction !== 'DIRECTEUR_GENERAL'">
-                <label class="form-field__label">{{form.fonction === 'AGENT' ? 'Supérieur N+1 · Chef de service' : 'Supérieur direct (facultatif)'}}</label>
-                <select class="form-field__input" [(ngModel)]="form.idSuperieur" name="idSuperieur" [disabled]="form.fonction === 'AGENT' && availableChefsService.length <= 1">
-                  <option [ngValue]="undefined">Non renseigne</option>
-                  <option *ngFor="let s of availableDirectSuperiors" [value]="s.id">
-                    {{ s.prenom }} {{ s.nom }} ({{ s.fonction }})
-                  </option>
-                </select>
-                <ng-container *ngIf="form.fonction === 'AGENT'">
-                  <small *ngIf="!form.idService">Choisissez d'abord le département et le service.</small>
-                  <small *ngIf="form.idService && !availableChefsService.length">Aucun chef disponible pour ce service. Création autorisée sans N+1.</small>
-                  <small *ngIf="availableChefsService.length === 1">Chef du service récupéré automatiquement.</small>
-                  <small *ngIf="availableChefsService.length > 1">Plusieurs chefs disponibles. Précisez le titulaire de référence ; aucun n'est choisi arbitrairement.</small>
-                </ng-container>
-              </div>
-              <div class="form-field" *ngIf="requiresSecondarySuperior">
-                <label class="form-field__label">Supérieur N+2 · Directeur du département</label>
-                <select class="form-field__input" [(ngModel)]="form.idSuperieurSecondaire" name="idSuperieurSecondaire" [disabled]="availableDirecteurs.length <= 1">
-                  <option [ngValue]="undefined">Non renseigne</option>
-                  <option *ngFor="let s of availableDirecteurs" [value]="s.id">
-                    {{ s.prenom }} {{ s.nom }} ({{ s.fonction }})
-                  </option>
-                </select>
-                <small *ngIf="!form.idDepartement">Choisissez d'abord le département.</small>
-                <small *ngIf="form.idDepartement && !availableDirecteurs.length">Aucun directeur disponible pour ce département. Création autorisée sans N+2.</small>
-                <small *ngIf="availableDirecteurs.length === 1">Directeur récupéré automatiquement.</small>
-                <small *ngIf="availableDirecteurs.length > 1">Plusieurs directeurs disponibles. Précisez le titulaire de référence ; aucun n'est choisi arbitrairement.</small>
-              </div>
-            </div>
-          </div>
-
-          <p *ngIf="form.fonction === 'AGENT'">Chef de service en N+1, directeur du département en N+2 : les titulaires uniques sont récupérés automatiquement. Un poste vacant n'empêche pas la création.</p>
-
+          <app-user-fields [form]="form" [departments]="departements" [agencies]="filteredAgences"
+            [services]="filteredServices" [superiors]="availableDirectSuperiors" [directors]="availableDirecteurs"
+            (functionChange)="onFonctionChange()" (departmentChange)="onDepartementChange()"
+            (serviceChange)="onServiceChange()" [agentOnly]="!isCurrentUserAdmin" [busy]="isSubmitting"></app-user-fields>
           <section class="form-section credential-security" *ngIf="selectedId && canInitializeAccess"><h4>Sécurité du compte</h4><p *ngIf="form.passwordChangeRequired">Un changement de mot de passe personnel est requis.</p><p>Générez un accès temporaire à remettre directement à l’utilisateur. Ses anciennes sessions seront invalidées.</p><button type="button" class="btn btn--outline" [disabled]="!canResetSelectedUser || resetting || isSubmitting" (click)="beginResetAccess()">Initialiser / Réinitialiser l’accès</button><p *ngIf="selectedId===currentUser?.id">Pour votre compte, utilisez « Mon mot de passe » dans le menu.</p><p *ngIf="!form.activated || form.locked">Le compte doit d’abord être activé et déverrouillé.</p></section>
           <div class="form-section" *ngIf="selectedId && isCurrentUserAdmin; else roleAssignHint">
             <p>Les ajouts et retraits de rôles sont enregistrés dès la confirmation du serveur.</p>
             <p *ngIf="roleManagementError" role="alert">{{ roleManagementError }}</p>
             <div class="form-section-header">
-              <h4 class="form-section-title">Gestion des Roles</h4>
+              <h4 class="form-section-title">Gestion des rôles</h4>
               <div class="role-management-actions">
                 <button type="button" class="btn btn--ghost btn--small" (click)="showRoleOperationHistory()" title="Historique des operations">
                   <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -335,7 +254,7 @@
 
             <div class="role-management-group">
               <div class="role-group-header">
-                <h5 class="role-group-title">Roles Assignes</h5>
+                <h5 class="role-group-title">Rôles attribués</h5>
                 <span class="role-count">{{ (selectedUserRoles$ | async)?.length || 0 }} role(s)</span>
               </div>
               <div class="roles-grid assigned-roles" *ngIf="!roleManagementLoading">
@@ -416,17 +335,17 @@
           </div>
           <ng-template #roleAssignHint>
             <div class="form-section" *ngIf="isCurrentUserAdmin">
-              <h4 class="form-section-title">Gestion des Roles</h4>
-              <p class="page-subtitle">Enregistrez d'abord l'utilisateur, puis utilisez l'icone oeil pour lui assigner des roles.</p>
+              <h4 class="form-section-title">Gestion des rôles</h4>
+              <p class="page-subtitle">Les rôles se gèrent après la création du compte, depuis la fiche de l’utilisateur.</p>
             </div>
           </ng-template>
 
           <div class="form-actions">
-            <button type="button" class="btn btn--outline" (click)="resetForm()">
+            <button type="button" class="btn btn--outline" [disabled]="isSubmitting" (click)="resetForm()">
               Annuler
             </button>
-            <button type="submit" class="btn btn--primary" [disabled]="userForm.invalid || isSubmitting || roleManagementLoading">
-              {{ isSubmitting ? 'En cours...' : (selectedId ? 'Mettre a jour' : 'Creer') }}
+            <button type="submit" class="btn btn--primary" [disabled]="isSubmitting || roleManagementLoading">
+              {{ isSubmitting ? 'En cours...' : (selectedId ? 'Enregistrer les modifications' : 'Créer le compte') }}
             </button>
           </div>
           </form>

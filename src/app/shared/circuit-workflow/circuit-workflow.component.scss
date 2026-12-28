@@ -3,3 +3,15 @@
 @media(max-width:650px){.workflow-dialog{width:calc(100vw - 1rem);height:calc(100dvh - 1rem);max-height:calc(100dvh - 1rem);border-radius:14px}.workflow-layout.has-details{grid-template-columns:1fr;overflow:auto;display:block}.has-details .workflow-canvas{max-height:42%;min-height:200px}.workflow-details{border-left:0;border-top:1px solid #dce8df;overflow:visible}.workflow-header h2{font-size:1rem}.mode-badge{display:none}.workflow-footer{gap:.5rem;flex-wrap:wrap}.workflow-footer>div{width:100%;justify-content:flex-end}.agent-toolbar{padding:.6rem 1rem;flex-wrap:wrap;gap:.5rem}.agent-toolbar label{grid-template-columns:auto minmax(0,1fr);width:100%}.agent-toolbar .btn{width:100%}.workflow-message{margin:.5rem 1rem 0}.node-open{padding:.8rem .6rem}.node-grip{padding-left:.45rem}.node-text strong{font-size:.84rem}}
 @media(prefers-reduced-motion:reduce){.workflow-node{transition:none}.workflow-dialog::backdrop{backdrop-filter:none}}
 .decision-history p{font-size:.8rem;line-height:1.5;overflow-wrap:anywhere}.decision-history small,.decision-history span{display:block}.decision-history small{color:#718474;font-size:.75rem}.decision-history span{white-space:pre-wrap}
+
+.validator-tray {
+  max-width:510px; margin:0 auto 1rem; padding:.8rem; background:#fff; border:1px solid #cfded4; border-radius:12px;
+  p { margin:.3rem 0 .6rem; font-size:.8rem; line-height:1.4; color:#4b685d; }
+  input { width:100%; box-sizing:border-box; margin-top:.6rem; border:1px solid #b8cec3; padding:.5rem; border-radius:7px; }
+  .tokens { display:flex; flex-wrap:wrap; gap:.4rem; margin-top:.4rem; }
+  button { touch-action:none; user-select:none; cursor:grab; background:#edf7f4; color:#135d47; font:inherit; font-size:.8rem; padding:.4rem .6rem; border-radius:7px; border:1px solid #c2e0d4; overflow-wrap:anywhere; }
+  button:disabled,.moving { opacity:.5; }
+}
+.workflow-node[data-over=before] { box-shadow:0 -5px #16845f; }
+.workflow-node[data-over=after] { box-shadow:0 5px #16845f; }
+[data-over=on] { outline:3px solid #16845f; background:#dcf6eb; }

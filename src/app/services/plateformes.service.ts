@@ -19,10 +19,10 @@ export interface PlateformeFiche {
 export interface PlateformeLigne {
   id: string; code: string; nom: string; description: string; typePlateforme: 'RESEAUX' | 'CORE_BANKING';
   categorie: string; cycleVie: string; criticite: string; departement?: PlateformeReference; responsableTechnique?: PlateformeReference;
-  archivee: boolean; version: number; dateProchaineRevue?: string; dateFinSupport?: string; modifieLe?: string;
+  circuit?: PlateformeReference; archivee: boolean; version: number; dateProchaineRevue?: string; dateFinSupport?: string; modifieLe?: string;
 }
 export interface PlateformeDetail extends Omit<PlateformeLigne, 'categorie' | 'cycleVie' | 'criticite' | 'dateProchaineRevue' | 'dateFinSupport'> {
-  fiche: PlateformeFiche; responsableMetier?: PlateformeReference; circuit?: PlateformeReference;
+  fiche: PlateformeFiche; responsableMetier?: PlateformeReference;
   dependances: PlateformeReference[]; utiliseePar: PlateformeReference[];
   manuels: PlateformeManuel[];
 }
@@ -33,7 +33,7 @@ export interface PlateformeEcriture {
 }
 export interface PlateformePage {content: PlateformeLigne[]; totalElements: number; totalPages: number; number: number; size: number;}
 export interface PlateformeRevision {numero: number; date: string; auteur: string; action: string; motif: string; snapshot: PlateformeDetail;}
-export interface PlateformeFiltre {recherche: string; categorie: string; cycleVie: string; criticite: string; departementId: string; archivees: boolean; page: number; size: number;}
+export interface PlateformeFiltre {etatCircuit?: '' | 'ACTIF' | 'INDISPONIBLE' | 'NON_AFFECTE'; recherche: string; categorie: string; cycleVie: string; criticite: string; departementId: string; archivees: boolean; page: number; size: number;}
 
 @Injectable({providedIn: 'root'})
 export class PlateformesService {
@@ -43,6 +43,9 @@ export class PlateformesService {
   list(filter: PlateformeFiltre) {
     let params = new HttpParams();Object.entries(filter).forEach(([key,value]) => {if(value !== '') params = params.set(key,String(value));});
     return this.http.get<PlateformePage>(this.base,{params});
+  }
+  affecterCircuit(id: string, version: number, idCircuit: string, motif: string) {
+    return this.http.put<PlateformeDetail>(this.base + '/' + encodeURIComponent(id) + '/circuit', {version, idCircuit, motif});
   }
   detail(id: string) {return this.http.get<PlateformeDetail>(`${this.base}/${encodeURIComponent(id)}`);}
   history(id: string,page = 0) {return this.http.get<PlateformeRevision[]>(`${this.base}/${encodeURIComponent(id)}/historique`,{params:{page}});}

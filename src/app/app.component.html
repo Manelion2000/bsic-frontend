@@ -76,6 +76,11 @@
           <a *ngIf="administrationEnabled" class="sidebar__link" routerLink="/profils" routerLinkActive="active">Profils</a>
         </div>
 
+        <div class="sidebar__group" *ngIf="administrationEnabled">
+          <div class="sidebar__title">Paramètres</div>
+          <a class="sidebar__link" routerLink="/parametres/fonctions-metier" routerLinkActive="active">Fonctions métier</a>
+        </div>
+
         <div class="sidebar__group">
           <div class="sidebar__title">Annuaire</div>
           <a class="sidebar__link" routerLink="/annuaire/services" routerLinkActive="active">Services</a>
@@ -119,13 +124,13 @@
               Circuits de Validation
             </span>
           </a>
-          <a class="sidebar__link" routerLink="/bacircuit-workflow" routerLinkActive="active">
+          <a class="sidebar__link" routerLink="/bacircuit-workflow" *ngIf="administrationEnabled" routerLinkActive="active">
             <span class="sidebar__link-label">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
                 <polyline points="22 4 12 14.01 9 11.01"/>
               </svg>
-              Workflow Circuits
+              Création guidée
             </span>
           </a>
         </div>
@@ -139,19 +144,16 @@
 
         <div class="sidebar__group">
           <div class="sidebar__title">Demandes RH</div>
-          <a class="sidebar__link" routerLink="/autorisation-sorties" routerLinkActive="active">
+          <a class="sidebar__link" routerLink="/mes-autorisations" routerLinkActive="active">
             <span>Mes autorisations</span>
-            <span class="sidebar__count-badge" *ngIf="pendingAutorisationsCount > 0">{{ pendingAutorisationsCount }}</span>
+            <span class="sidebar__count-badge" *ngIf="pendingAutorisationsCount + pendingAbsencesCount > 0">{{ pendingAutorisationsCount + pendingAbsencesCount }}</span>
           </a>
           <a class="sidebar__link" routerLink="/reprises-service" routerLinkActive="active">
             <span>Reprises de service</span>
             <span class="sidebar__count-badge" *ngIf="pendingReprisesCount > 0">{{ pendingReprisesCount }}</span>
           </a>
           <a class="sidebar__link" routerLink="/conges" routerLinkActive="active">Congés et planning</a>
-          <a class="sidebar__link" routerLink="/autorisations-absence" routerLinkActive="active">
-            <span>Autorisations d'absence</span>
-            <span class="sidebar__count-badge" *ngIf="pendingAbsencesCount > 0">{{ pendingAbsencesCount }}</span>
-          </a>
+          <a class="sidebar__link" routerLink="/autorisations-absence" routerLinkActive="active">Nouvelle absence</a>
         </div>
 
         <div class="sidebar__group">

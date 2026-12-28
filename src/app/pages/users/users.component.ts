@@ -14,12 +14,14 @@ import { AuthService } from '../../services/auth.service';
 import { ElementRef, ViewChild } from '@angular/core';
 import { TemporaryCredential } from '../../services/users.service';
 import { TemporaryPasswordComponent } from '../../shared/temporary-password.component';
+import { directoryFunction, directoryMatches } from '../../shared/directory.utils';
+import { UserFieldsComponent } from '../../shared/user-fields.component';
 import { agentHierarchyCandidates, fillAgentHierarchy } from '../../shared/agent-hierarchy.utils';
 
 @Component({
   selector: 'app-users',
   standalone: true,
-  imports: [CommonModule, FormsModule, TemporaryPasswordComponent],
+  imports: [CommonModule, FormsModule, UserFieldsComponent, TemporaryPasswordComponent],
   templateUrl: './users.component.html',
   styleUrls: ['./users.component.scss']
 })
@@ -32,10 +34,11 @@ export class UsersComponent implements OnInit, OnDestroy {
   departements: BaDepartementDto[] = [];
   services: BaServiceDto[] = [];
   agences: BaAgenceDto[] = [];
+  @ViewChild(UserFieldsComponent) fields?: UserFieldsComponent;
   form: BaUserDto = {
     activated: true,
     locked: false,
-    sexe: 'MASCULIN',
+    fonction: 'AGENT',
     roles: []
   };
   selectedId: string | null = null;
@@ -89,15 +92,16 @@ export class UsersComponent implements OnInit, OnDestroy {
     }
   }
 
+  readonly functionLabel = directoryFunction;
+
   get filteredUsers(): BaUserDto[] {
     const term = this.searchTerm.trim().toLowerCase();
     const usersByStatus = this.statusView === 'ACTIVE' ? this.activeUsers : this.inactiveUsers;
     if (!term) return usersByStatus;
-    return usersByStatus.filter((u) =>
-      `${u.nom || ''} ${u.prenom || ''} ${u.email || ''} ${u.username || ''} ${u.matricule || ''} ${u.nomService || ''} ${u.nomDepartement || ''}`
-        .toLowerCase()
-        .includes(term)
-    );
+    return usersByStatus.filter(u => directoryMatches([
+      u.nom, u.prenom, u.email, u.username, u.matricule, u.intitulePoste,
+      this.functionLabel(u.fonction), u.nomService, u.nomDepartement, u.nomAgence
+    ], term));
   }
 
   get pagedUsers(): BaUserDto[] {
@@ -118,13 +122,13 @@ export class UsersComponent implements OnInit, OnDestroy {
   }
 
   get currentViewTitle(): string {
-    return this.statusView === 'ACTIVE' ? 'Utilisateurs actifs' : 'Utilisateurs inactifs et verrouilles';
+    return this.statusView === 'ACTIVE' ? 'Utilisateurs actifs' : 'Utilisateurs inactifs et verrouillés';
   }
 
   get currentViewSubtitle(): string {
     return this.statusView === 'ACTIVE'
-      ? 'Comptes autorises a acceder a la plateforme'
-      : 'Comptes suspendus, verrouilles ou non actives';
+      ? 'Comptes autorisés à accéder à la plateforme'
+      : 'Comptes suspendus, verrouillés ou non activés';
   }
 
   getRoleSummary(user: BaUserDto): string {
@@ -199,7 +203,7 @@ export class UsersComponent implements OnInit, OnDestroy {
     this.form = {
       activated: true,
       locked: false,
-      sexe: 'MASCULIN',
+      fonction: 'AGENT',
       roles: []
     };
     this.showCreateForm = false;
@@ -335,7 +339,9 @@ export class UsersComponent implements OnInit, OnDestroy {
     }
     this.submitted = true;
     if (formRef.invalid) {
-      this.notificationService.showWarning('Validation requise', 'Veuillez renseigner tous les champs obligatoires avant de continuer.');
+      formRef.control.markAllAsTouched();
+      this.fields?.focusFirstInvalid();
+      this.notificationService.showWarning('Validation requise', 'Vérifiez les champs signalés dans le formulaire.');
       return;
     }
     if (!this.validateHierarchySelection()) {
@@ -388,7 +394,9 @@ export class UsersComponent implements OnInit, OnDestroy {
     }
     this.submitted = true;
     if (formRef.invalid) {
-      this.notificationService.showWarning('Validation requise', 'Veuillez renseigner tous les champs obligatoires avant de continuer.');
+      formRef.control.markAllAsTouched();
+      this.fields?.focusFirstInvalid();
+      this.notificationService.showWarning('Validation requise', 'Vérifiez les champs signalés dans le formulaire.');
       return;
     }
     if (!this.validateHierarchySelection()) {
@@ -500,6 +508,11 @@ export class UsersComponent implements OnInit, OnDestroy {
       return;
     }
     this.resetForm();
+    if (!this.isCurrentUserAdmin) {
+      this.form.idDepartement = this.currentUser?.idDepartement;
+      this.form.idService = this.currentUser?.idService;
+      this.fillHierarchy();
+    }
     this.showCreateForm = true;
   }
 
@@ -556,7 +569,7 @@ export class UsersComponent implements OnInit, OnDestroy {
   }
 
   get requiresAgenceSelection(): boolean {
-    return false;
+    return this.form.fonction === 'CHEF_AGENCE';
   }
 
   get availableChefsService(): BaUserDto[] {
@@ -576,6 +589,7 @@ export class UsersComponent implements OnInit, OnDestroy {
       case 'AGENT':
         return this.availableChefsService;
       case 'CHEF_SERVICE':
+      case 'CHEF_AGENCE':
         return this.availableDirecteurs;
       case 'DIRECTEUR':
       case 'DIRECTEUR_GENERAL_ADJOINT':
@@ -585,15 +599,12 @@ export class UsersComponent implements OnInit, OnDestroy {
     }
   }
 
-  get requiresSecondarySuperior(): boolean {
-    return this.form.fonction === 'AGENT';
-  }
-
-  get requiresDepartmentSelection(): boolean {
-    return this.form.fonction !== 'DIRECTEUR_GENERAL' && this.form.fonction !== 'DIRECTEUR_GENERAL_ADJOINT';
-  }
-
   private validateHierarchySelection(): boolean {
+    if (this.requiresAgenceSelection && (!this.form.idDepartement || !this.form.idAgence ||
+        !this.filteredAgences.some(agency => agency.id === this.form.idAgence))) {
+      this.notificationService.showWarning('Affectation invalide', 'Choisissez une agence du département sélectionné.');
+      return false;
+    }
     const f = this.form.fonction;
     if (!f) {
       return true;

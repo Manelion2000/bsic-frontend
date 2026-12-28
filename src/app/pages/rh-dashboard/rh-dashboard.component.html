@@ -18,7 +18,7 @@
   <p *ngIf="loading" class="loading" role="status">Chargement des données RH…</p>
   <ng-container *ngIf="data as dashboard">
     <div class="kpis">
-      <article class="emphasis"><span>Jours d’absence validés</span><strong>{{ dashboard.joursAbsenceValides | number:'1.0-0' }}</strong><small>{{ dashboard.absencesValidees }} demande(s) validée(s) · jours calendaires</small></article>
+      <article class="emphasis"><span>Jours d’absence validés</span><strong>{{ dashboard.joursAbsenceValides | number:'1.0-1' }}</strong><small>{{ dashboard.absencesValidees }} demande(s) validée(s) · jours calendaires</small></article>
       <article><span>Agents concernés</span><strong>{{ dashboard.agentsConcernes }}</strong><small>Au moins une absence validée sur la période</small></article>
       <article class="pending-card"><span>Demandes en attente</span><strong>{{ dashboard.absencesEnAttente }}</strong><small>{{ dashboard.joursAbsenceEnAttente }} jour(s) à confirmer</small></article>
       <article><span>Absents aujourd’hui</span><strong>{{ dashboard.absentsAujourdHui }}</strong><small>Agents avec une absence validée · dans la période</small></article>

@@ -1,3 +1,4 @@
+import { BoardDrop, DragBoardDirective } from '../drag-board.directive';
 import { CommonModule } from '@angular/common';
 import { Component, ElementRef, EventEmitter, Input, Output, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -15,7 +16,7 @@ interface WorkflowNode {
 }
 
 @Component({
-  selector: 'app-circuit-workflow', standalone: true, imports: [CommonModule, FormsModule],
+  selector: 'app-circuit-workflow', standalone: true, imports: [CommonModule, FormsModule, DragBoardDirective],
   templateUrl: './circuit-workflow.component.html', styleUrl: './circuit-workflow.component.scss'
 })
 export class CircuitWorkflowComponent {
@@ -31,6 +32,7 @@ export class CircuitWorkflowComponent {
   readOnly = false;
   preview = false;
   agentId = '';
+  agentSearch = '';
   selectedKey?: string;
   dragIndex: number | null = null;
   dropIndex: number | null = null;
@@ -61,6 +63,7 @@ export class CircuitWorkflowComponent {
     this.dialog?.nativeElement.close(); this.reset();
   }
   private reset() {
+    this.agentSearch = '';
     this.selectedKey = undefined; this.dragIndex = null; this.dropIndex = null;
     this.pointer = undefined; this.announcement = ''; this.notice = ''; this.localError = '';
   }
@@ -131,11 +134,36 @@ export class CircuitWorkflowComponent {
     this.pointer = undefined; this.endDrag();
   }
   pointerCancel() { this.pointer = undefined; this.endDrag(); }
-  addStep() {
-    if (!this.editable || this.busy || this.nodes.length >= 30) return;
+  get matchingAgents() {
+    const term = this.agentSearch.trim().toLocaleLowerCase('fr');
+    return term ? (this.config?.agents || []).filter(a => a.nom.toLocaleLowerCase('fr').includes(term)).slice(0,12) : [];
+  }
+
+  insertValidator(action: BoardDrop) {
+    if (!this.editable || this.busy || !this.working) return;
+    const steps = this.working.definition.etapes;
+    const index = action.target === 'end' ? steps.length : Number(action.target) + (action.after ? 1 : 0);
+    if (!Number.isInteger(index) || index < 0 || index > steps.length) return;
+    if (action.kind === 'function' && this.config?.fonctions.includes(action.item)) {
+      this.addStep(index, {libelle:this.functionName(action.item), fonction:action.item});
+    } else if (action.kind === 'agent') {
+      const agent = this.config?.agents?.find(a => a.id === action.item);
+      if (agent) this.addStep(index, {libelle:agent.nom.slice(0,150), selection:'UTILISATEURS', utilisateurs:[agent.id]});
+    }
+  }
+
+  addStep(index = this.nodes.length, preset: Partial<Step> = {}) {
+    if (!this.editable || this.busy || !this.working) return;
+    if (this.working.definition.etapes.length >= 30) {
+      this.localError = 'Ce circuit comporte déjà 30 étapes.';
+      return;
+    }
     const step: Step = {libelle: '', selection: 'FONCTION', fonction: null, departementId: null,
-      serviceId: null, agenceId: null, departementDemandeur: false, utilisateurs: [], fonctionsDemandeur: [], delaiJours: null};
-    this.working!.definition.etapes.push(step); this.selectedKey = this.key(step); this.notice = '';
+      serviceId: null, agenceId: null, departementDemandeur: false, utilisateurs: [], fonctionsDemandeur: [], delaiJours: null, ...preset};
+    this.working.definition.etapes.splice(index, 0, step);
+    this.selectedKey = this.key(step);
+    this.notice = this.localError = '';
+    this.announcement = 'Étape ajoutée en position ' + (index+1) + '.';
   }
   toggle(step: Step, field: 'utilisateurs' | 'fonctionsDemandeur', value: string, checked: boolean) {
     if (!this.editable || this.busy) return;
@@ -164,7 +192,7 @@ export class CircuitWorkflowComponent {
     this.selectedKey = undefined; this.localError = blockage || circuit?.blocage || '';
   }
   functionName(code: string | null) {
-    const names: Record<string, string> = {AGENT: 'Agent', CHEF_SERVICE: 'Chef de service', DIRECTEUR: 'Directeur',
+    const names: Record<string, string> = {AGENT: 'Agent', CHEF_SERVICE: 'Chef de service', CHEF_AGENCE: 'Chef d’agence', DIRECTEUR: 'Directeur',
       DIRECTEUR_GENERAL_ADJOINT: 'DGA', DIRECTEUR_GENERAL: 'DG'};
     return code ? names[code] || code : 'Fonction à choisir';
   }

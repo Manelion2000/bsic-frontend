@@ -2,14 +2,11 @@ import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, NgForm } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Observable } from 'rxjs';
-import { switchMap } from 'rxjs/operators';
+import { extractErrorMessage } from '../../shared/error.utils';
 
 import { HabilitationsService, 
          BaFicheHabilitationDto,
          BaPlateformeDto,
-         BaPlateformeRoleDto,
-         BaEtapeDefinitionDto,
          BaFicheHabilitationEtapeDto
        } from '../../services/habilitations.service';
 import { BaUserDto } from '../../services/annuaire.service';
@@ -28,13 +25,10 @@ export class HabilitationsWorkflowSimpleComponent implements OnInit {
   fiche: BaFicheHabilitationDto | null = null;
   etapes: BaFicheHabilitationEtapeDto[] = [];
   plateforme: BaPlateformeDto | null = null;
-  role: BaPlateformeRoleDto | null = null;
   
   // Données pour les formulaires
   plateformes: BaPlateformeDto[] = [];
-  roles: BaPlateformeRoleDto[] = [];
   employes: BaUserDto[] = [];
-  etapesDefinitions: BaEtapeDefinitionDto[] = [];
   
   // Formulaire de création
   ficheForm: BaFicheHabilitationDto = {
@@ -53,22 +47,10 @@ export class HabilitationsWorkflowSimpleComponent implements OnInit {
     action: 'VALIDER'
   };
   
-  // Formulaire de configuration de circuit
-  circuitForm: {
-    plateformeId: string;
-    etapesIds: string[];
-    nomCircuit: string;
-  } = {
-    plateformeId: '',
-    etapesIds: [],
-    nomCircuit: ''
-  };
-  
   // État
   loading = false;
   submitted = false;
   showCreateForm = false;
-  showCircuitConfig = false;
   showValidationModal = false;
   selectedEtape: BaFicheHabilitationEtapeDto | null = null;
 
@@ -136,135 +118,39 @@ export class HabilitationsWorkflowSimpleComponent implements OnInit {
       }
     });
 
-    this.habilitationsService.getEtapes().subscribe({
-      next: (etapes) => {
-        this.etapesDefinitions = etapes || [];
-      }
-    });
   }
 
-  loadRolesForPlateforme(): void {
-    if (!this.ficheForm.idPlateformeRole) {
-      this.roles = [];
-      return;
-    }
-    
-    // Extraire l'ID de la plateforme depuis le rôle sélectionné
-    const selectedRole = this.roles.find(r => r.id === this.ficheForm.idPlateformeRole);
-    if (selectedRole?.idPlateforme) {
-      this.habilitationsService.getPlateformeRoles(selectedRole.idPlateforme).subscribe({
-        next: (roles) => {
-          this.roles = roles || [];
-        }
-      });
-    }
-  }
-
-  // === CRÉATION DE FICHE ===
-  
   createFiche(formRef: NgForm): void {
+    if (this.loading) return;
     this.submitted = true;
-    if (formRef.invalid) {
-      this.notificationService.showWarning('Formulaire invalide', 'Veuillez renseigner tous les champs obligatoires');
+    const p = this.plateforme;
+    if (formRef.invalid || !p?.id || !p.idCircuit || p.circuitDisponible === false) {
+      this.notificationService.showWarning('Formulaire invalide', 'Sélectionnez un employé et une plateforme avec un circuit actif.');
       return;
     }
-
     this.loading = true;
-    this.habilitationsService.createFiche(this.ficheForm).subscribe({
-      next: (fiche) => {
-        this.notificationService.showSuccess('Fiche créée', `La fiche a été créée avec succès`);
-        
-        // Initialiser les étapes automatiquement
-        this.habilitationsService.initEtapesFromPlateforme(fiche.id!).subscribe({
-          next: () => {
-            this.notificationService.showSuccess('Étapes initialisées', 'Les étapes de validation ont été créées automatiquement');
-            this.router.navigate(['/habilitations-workflow', fiche.id]);
-          },
-          error: () => {
-            this.notificationService.showError('Erreur', 'Erreur lors de l\'initialisation des étapes');
-          }
-        });
-        
+    this.habilitationsService.createFiche({...this.ficheForm, idsPlateformes: [p.id], idCircuit: p.idCircuit}).subscribe({
+      next: fiche => {
         this.loading = false;
+        this.notificationService.showSuccess('Fiche créée', 'Les étapes de validation ont été initialisées.');
+        this.fiche = fiche;
+        this.ficheId = fiche.id || null;
+        this.etapes = fiche.etapes || [];
+        this.showCreateForm = false;
       },
-      error: () => {
-        this.notificationService.showError('Erreur', 'Impossible de créer la fiche d\'habilitation');
+      error: e => {
         this.loading = false;
+        this.notificationService.showError('Erreur', extractErrorMessage(e, 'Impossible de créer la fiche.'));
+        if (e.status === 409) {
+          this.plateforme = null;
+          this.loadReferences();
+        }
       }
     });
   }
 
-  // === CONFIGURATION DU CIRCUIT ===
-  
-  toggleCircuitConfig(): void {
-    this.showCircuitConfig = !this.showCircuitConfig;
-    if (this.showCircuitConfig) {
-      this.loadCircuitData();
-    }
-  }
-
-  loadCircuitData(): void {
-    this.loadReferences();
-  }
-
-  toggleEtapeSelection(etapeId: string): void {
-    const index = this.circuitForm.etapesIds.indexOf(etapeId);
-    if (index > -1) {
-      this.circuitForm.etapesIds.splice(index, 1);
-    } else {
-      this.circuitForm.etapesIds.push(etapeId);
-    }
-  }
-
-  moveEtapeUp(index: number): void {
-    if (index > 0) {
-      const temp = this.circuitForm.etapesIds[index];
-      this.circuitForm.etapesIds[index] = this.circuitForm.etapesIds[index - 1];
-      this.circuitForm.etapesIds[index - 1] = temp;
-    }
-  }
-
-  moveEtapeDown(index: number): void {
-    if (index < this.circuitForm.etapesIds.length - 1) {
-      const temp = this.circuitForm.etapesIds[index];
-      this.circuitForm.etapesIds[index] = this.circuitForm.etapesIds[index + 1];
-      this.circuitForm.etapesIds[index + 1] = temp;
-    }
-  }
-
-  configurerCircuit(): void {
-    if (!this.circuitForm.plateformeId || this.circuitForm.etapesIds.length === 0) {
-      this.notificationService.showWarning('Configuration incomplète', 'Veuillez sélectionner une plateforme et au moins une étape');
-      return;
-    }
-
-    this.loading = true;
-    const etapesConfig = this.circuitForm.etapesIds.map((id, index) => ({ id, ordre: index + 1 }));
-    
-    this.habilitationsService.updatePlateformeEtapesConfig(this.circuitForm.plateformeId, etapesConfig).subscribe({
-      next: () => {
-        this.notificationService.showSuccess('Circuit configuré', `Le circuit "${this.circuitForm.nomCircuit}" a été configuré avec succès`);
-        this.resetCircuitForm();
-        this.loading = false;
-      },
-      error: () => {
-        this.notificationService.showError('Erreur', 'Impossible de configurer le circuit');
-        this.loading = false;
-      }
-    });
-  }
-
-  resetCircuitForm(): void {
-    this.circuitForm = {
-      plateformeId: '',
-      etapesIds: [],
-      nomCircuit: ''
-    };
-    this.showCircuitConfig = false;
-  }
-
-  getEtapesSelectionnees(): BaEtapeDefinitionDto[] {
-    return this.etapesDefinitions.filter(etape => this.circuitForm.etapesIds.includes(etape.id!));
+  goToCircuits(): void {
+    this.router.navigate(['/bacircuit']);
   }
 
   // === VALIDATION DES ÉTAPES ===
@@ -349,16 +235,12 @@ export class HabilitationsWorkflowSimpleComponent implements OnInit {
 
   // === NAVIGATION ===
   
-  goToEtapes(): void {
-    this.router.navigate(['/habilitations-etapes']);
-  }
-
   goToPlateformes(): void {
-    this.router.navigate(['/habilitations-plateformes']);
+    this.router.navigate(['/informatique/plateformes']);
   }
 
   goToFiches(): void {
-    this.router.navigate(['/habilitations-fiches']);
+    this.router.navigate(['/habilitations/fiches']);
   }
 
   createNewFiche(): void {
@@ -366,6 +248,9 @@ export class HabilitationsWorkflowSimpleComponent implements OnInit {
     this.fiche = null;
     this.ficheId = null;
     this.etapes = [];
-    this.showCircuitConfig = false;
+    this.plateforme = null;
+    this.submitted = false;
+    this.ficheForm = {priorite:'NORMALE', statutHabilitation:'EN_COURS'};
+    this.loadReferences();
   }
 }

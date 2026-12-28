@@ -7,6 +7,16 @@
     </div>
     <span class="chip" *ngIf="message">{{ message }}</span>
   </div>
+  <app-visa-validation *ngIf="aSigner as d" [busy]="busy"
+    [summary]="(d.nomCompletDemandeur || 'Demande') + ' · ' + 'Sortie du ' + d.dateSortie"
+    (cancelVisa)="aSigner=undefined" (confirmVisa)="valider(d,$event)">
+  </app-visa-validation>
+  <div *ngIf="derniereValidation as v" class="actions" role="status">
+    <span>Votre signature a été ajoutée à la fiche de {{v.nomCompletDemandeur}}.</span>
+    <button class="btn btn--small btn--light" [disabled]="busy" (click)="telechargerPdf(v.id)">
+      {{v.statutValidation === 'VALIDEE' ? 'Télécharger l’acte signé' : 'Télécharger la fiche provisoire'}}
+    </button>
+  </div>
 
   <div class="card card--accent authorization-request-card">
     <div class="page-header" style="margin-bottom: 1rem;">
@@ -172,9 +182,9 @@
       <div class="details-actions" *ngIf="canProcessDemande(demandeSelectionnee)">
         <button
           class="btn btn--small btn-validate"
-          [disabled]="busy" (click)="valider(demandeSelectionnee)"
+          [disabled]="busy" (click)="aSigner=demandeSelectionnee"
         >
-          Valider
+          Signer et approuver
         </button>
         <button class="btn btn--small btn-reject" [disabled]="busy" (click)="rejeter(demandeSelectionnee)">
           Rejeter

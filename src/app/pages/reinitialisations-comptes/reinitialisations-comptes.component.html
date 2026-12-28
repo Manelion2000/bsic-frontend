@@ -16,7 +16,7 @@
         Plateforme
         <select [(ngModel)]="form.idPlateforme" name="idPlateforme">
           <option value="">Selectionner</option>
-          <option *ngFor="let p of plateformes" [value]="p.id">{{ p.nom }} - {{ p.typePlateforme }}</option>
+          <option *ngFor="let p of plateformes" [value]="p.id" [disabled]="!p.idCircuit || p.circuitDisponible === false">{{ p.nom }}{{ !p.idCircuit ? ' — sans circuit' : p.circuitDisponible === false ? ' — circuit indisponible' : '' }} - {{ p.typePlateforme }}</option>
         </select>
       </label>
       <label class="form-field">

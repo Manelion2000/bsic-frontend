@@ -1,3 +1,4 @@
+import { FonctionsMetierService } from '../../services/fonctions-metier.service';
 import {TestBed} from '@angular/core/testing';
 import {By} from '@angular/platform-browser';
 import {NgForm} from '@angular/forms';
@@ -12,6 +13,14 @@ import {AnnuaireService} from '../../services/annuaire.service';
 import {AuthService} from '../../services/auth.service';
 
 describe('Création des utilisateurs avec un organigramme incomplet',()=>{
+  const metiers = {
+    liste: () => of([
+      {code:'FCT-001',fonction:'AGENT',libelle:'Chargé de clientèle',actif:true},
+      {code:'FCT-002',fonction:'AGENT',libelle:'Gestionnaire de crédit',actif:true},
+      {code:'FCT-006',fonction:'CHEF_AGENCE',libelle:'Chef d’agence',actif:true}
+    ]),
+    creer: (fonction:string,libelle:string) => of({code:'FCT-011',fonction,libelle,actif:true})
+  };
   let users:jasmine.SpyObj<UsersService>;
   let notifications:jasmine.SpyObj<NotificationService>;
   beforeEach(async()=>{
@@ -20,7 +29,7 @@ describe('Création des utilisateurs avec un organigramme incomplet',()=>{
     users.getUsers.and.returnValue(of([]));
     notifications=jasmine.createSpyObj('NotificationService',['showWarning','showError','showSuccess']);
     await TestBed.configureTestingModule({imports:[UsersComponent],providers:[
-      {provide:UsersService,useValue:users},{provide:RolesService,useValue:{}},{provide:ProfilsService,useValue:{}},
+      {provide:FonctionsMetierService,useValue:metiers},{provide:UsersService,useValue:users},{provide:RolesService,useValue:{}},{provide:ProfilsService,useValue:{}},
       {provide:UserRoleManagementService,useValue:{resetUserRoleState:()=>{}}},{provide:NotificationService,useValue:notifications},
       {provide:AnnuaireService,useValue:{}},{provide:AuthService,useValue:{getToken:()=>null}}
     ]}).compileComponents();
@@ -30,7 +39,7 @@ describe('Création des utilisateurs avec un organigramme incomplet',()=>{
     const f=TestBed.createComponent(UsersComponent);const c=f.componentInstance;
     c.currentUser={id:'admin',roles:[{code:'BA_ADMIN'}]};
     c.departements=[{id:'department',nom:'Département'}];c.services=[{id:'service',nom:'Service',idDepartement:'department'}];
-    c.form={nom:'Agent',prenom:'Test',email:'agent@example.test',telephone:'12345678',sexe:'MASCULIN',fonction:'AGENT',idDepartement:'department',idService:'service'};
+    c.form={nom:'Agent',prenom:'Test',email:'agent@example.test',telephone:'12345678',sexe:'MASCULIN',fonction:'AGENT',codeFonctionMetier:'FCT-001',idDepartement:'department',idService:'service'};
     c.showCreateForm=true;return f;
   }
 
@@ -58,6 +67,108 @@ describe('Création des utilisateurs avec un organigramme incomplet',()=>{
     c.beginResetAccess({id:'agent',activated:true,version:1});c.resetReason='Vérification';users.resetAccess.and.returnValue(throwError(()=>({error:{message:'Le compte a changé. Rechargez sa fiche.'}})));c.resetAccess();
     expect(c.resetError).toContain('Rechargez');expect(c.resetting).toBeFalse();expect(c.credential).toBeUndefined();expect(c.resetTarget?.id).toBe('agent');
   });
+  it('exige une sélection du référentiel et filtre les métiers par niveau et libellé', async () => {
+    const f = fixture(), c = f.componentInstance;
+    c.form.codeFonctionMetier = undefined;
+    f.detectChanges(); await f.whenStable(); f.detectChanges();
+    const form = f.debugElement.query(By.directive(NgForm)).injector.get(NgForm);
+    expect(form.invalid).toBeTrue();
+    expect(f.nativeElement.querySelector('[name="intitulePoste"]')).toBeNull();
+    const input = f.nativeElement.querySelector('.job input');
+    input.value = 'credit';
+    input.dispatchEvent(new Event('input'));
+    f.detectChanges();
+    const job = f.nativeElement.querySelector('[name="codeFonctionMetier"]');
+    expect(job.textContent).not.toContain('Chef d’agence');
+    expect(job.textContent).not.toContain('Chargé de clientèle');
+    expect(job.textContent).toContain('Gestionnaire de crédit');
+    job.value = 'FCT-002';
+    job.dispatchEvent(new Event('change'));
+    f.detectChanges(); await f.whenStable();
+    c.createUser(form);
+    expect(users.createUser).toHaveBeenCalledWith(jasmine.objectContaining({fonction:'AGENT',codeFonctionMetier:'FCT-002'}));
+  });
+
+  it('ajoute et sélectionne un métier sans soumettre le compte', async () => {
+    const f = fixture(), c = f.componentInstance;
+    f.detectChanges(); await f.whenStable(); f.detectChanges();
+    f.nativeElement.querySelector('.job button').click();
+    f.detectChanges();
+    const input = f.nativeElement.querySelector('app-user-fields dialog input');
+    input.value = 'Analyste crédit';
+    input.dispatchEvent(new Event('input'));
+    f.detectChanges();
+    f.nativeElement.querySelector('app-user-fields dialog .btn--primary').click();
+    f.detectChanges(); await f.whenStable();
+    expect(c.form.codeFonctionMetier).toBe('FCT-011');
+    expect(c.form.nom).toBe('Agent');
+    expect(users.createUser).not.toHaveBeenCalled();
+  });
+
+  it('conserve le métier inactif du compte et masque l’ajout pour un chef de service', async () => {
+    const f = fixture(), c = f.componentInstance;
+    c.currentUser={id:'chief',fonction:'CHEF_SERVICE',roles:[]};
+    c.form.id='agent'; c.form.intitulePoste='Ancien poste'; c.form.codeFonctionMetier='FCT-099';
+    f.detectChanges(); await f.whenStable(); f.detectChanges();
+    expect(f.nativeElement.querySelector('.job button')).toBeNull();
+    const job = f.nativeElement.querySelector('[name="codeFonctionMetier"]');
+    expect(job.value).toBe('FCT-099');
+    expect(job.textContent).toContain('Ancien poste');
+  });
+
+  it('remplace le service par une agence obligatoire et filtre les directeurs', async () => {
+    const f = fixture(), c = f.componentInstance;
+    c.agences = [{id:'centre',nom:'Centre',idDepartement:'department'}, {id:'sud',nom:'Sud',idDepartement:'other'}];
+    c.users = [{id:'dir',fonction:'DIRECTEUR',activated:true,idDepartement:'department'},
+      {id:'other',fonction:'DIRECTEUR',activated:true,idDepartement:'other'}];
+    f.detectChanges(); await f.whenStable();
+    const role = f.nativeElement.querySelector('[name="fonction"]') as HTMLSelectElement;
+    expect(role.textContent).toContain('Chef d’agence');
+    role.value = 'CHEF_AGENCE';
+    role.dispatchEvent(new Event('change'));
+    f.detectChanges(); await f.whenStable(); f.detectChanges();
+    const form = f.debugElement.query(By.directive(NgForm)).injector.get(NgForm);
+    expect(form.invalid).toBeTrue();
+    expect(c.form.idService).toBeUndefined();
+    expect(f.nativeElement.querySelector('[name="idService"]')).toBeNull();
+    expect(f.nativeElement.querySelector('[name="idSuperieurSecondaire"]')).toBeNull();
+    expect(c.availableDirectSuperiors.map(s => s.id)).toEqual(['dir']);
+    const agency = f.nativeElement.querySelector('[name="idAgence"]') as HTMLSelectElement;
+    expect(agency.required).toBeTrue();
+    expect(agency.textContent).not.toContain('Sud');
+    const job = f.nativeElement.querySelector('[name="codeFonctionMetier"]');
+    expect(c.form.codeFonctionMetier).toBeUndefined();
+    expect(job.textContent).not.toContain('Chargé de clientèle');
+    job.value = 'FCT-006';
+    job.dispatchEvent(new Event('change'));
+    agency.value = 'centre';
+    agency.dispatchEvent(new Event('change'));
+    f.detectChanges(); await f.whenStable();
+    expect(form.valid).toBeTrue();
+    c.createUser(form);
+    expect(users.createUser).toHaveBeenCalledWith(jasmine.objectContaining({fonction:'CHEF_AGENCE',idAgence:'centre'}));
+  });
+
+  it('commence par un agent et indique le premier champ manquant', async () => {
+    const f = fixture(), c = f.componentInstance;
+    c.startCreateUser();
+    f.detectChanges(); await f.whenStable(); f.detectChanges();
+    expect(c.form.fonction).toBe('AGENT');
+    expect(c.form.sexe).toBeUndefined();
+    const name = f.nativeElement.querySelector('[name="nom"]');
+    const focus = spyOn(name, 'focus');
+    c.createUser(f.debugElement.query(By.directive(NgForm)).injector.get(NgForm));
+    expect(focus).toHaveBeenCalled();
+    expect(users.createUser).not.toHaveBeenCalled();
+  });
+
+  it('retrouve un intitulé avec ou sans accents', () => {
+    const c = fixture().componentInstance;
+    c.users = [{activated:true,locked:false,intitulePoste:'Chargé de clientèle'}, {activated:true,locked:false,fonction:'DIRECTEUR'}];
+    c.searchTerm = 'charge clientele';
+    expect(c.filteredUsers).toEqual([c.users[0]]);
+  });
+
   it('rend le formulaire valide sans chef ni directeur et transmet la création',async()=>{
     const f=fixture();f.detectChanges();await f.whenStable();f.detectChanges();
     const form=f.debugElement.query(By.directive(NgForm)).injector.get(NgForm);

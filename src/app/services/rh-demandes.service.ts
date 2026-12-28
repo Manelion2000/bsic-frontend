@@ -1,3 +1,4 @@
+import {signatureHeaders} from './signature.service';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
@@ -33,7 +34,7 @@ export interface RhCircuitDto {
   etapes: {type:string;libelle:string;statut:string;validateurs:{id:string;nom:string}[];idSignataire?:string;nomSignataire?:string;dateDecision?:string;commentaire?:string}[];
   historique: {etape:number;type:string;decision:string;idSignataire:string;nomSignataire:string;date:string;commentaire?:string}[];
 }
-export interface BaAutorisationAbsenceDto { circuit?: RhCircuitDto; id?: string; motif?: string; dateDebut?: string; dateFin?: string; nombreJours?: number; statutValidation?: 'EN_ATTENTE'|'VALIDEE'|'REJETEE'|'ANNULEE'; commentaireValidation?: string; dateValidation?: string; idDemandeur?: string; nomCompletDemandeur?: string; matriculeDemandeur?: string; departement?: string; service?: string; idValidateur?: string; nomCompletValidateur?: string; }
+export interface BaAutorisationAbsenceDto { circuit?: RhCircuitDto; id?: string; motif?: string; dateDebut?: string; dateFin?: string; nombreJours?: number; statutValidation?: 'EN_ATTENTE'|'VALIDEE'|'REJETEE'|'ANNULEE'|'A_CORRIGER'; commentaireValidation?: string; dateValidation?: string; idDemandeur?: string; nomCompletDemandeur?: string; matriculeDemandeur?: string; departement?: string; service?: string; idValidateur?: string; nomCompletValidateur?: string; }
 export interface BaAbsenceStatsDto { totalDemandes: number; totalJours: number; enAttente: number; validees: number; rejetees: number; parMois: {periode:string;demandes:number;jours:number}[]; parAnnee: {periode:string;demandes:number;jours:number}[]; }
 export type AbsenceStatut = 'EN_ATTENTE' | 'VALIDEE' | 'REJETEE' | 'ANNULEE';
 export interface RhDashboardFilter { idDepartement?: string; idService?: string; statut?: string; recherche?: string; }
@@ -66,7 +67,7 @@ export interface BaAutorisationSortieDto {
   id?: string;
   motif?: string;
   dateSortie?: string;
-  statutValidation?: 'EN_ATTENTE' | 'VALIDEE' | 'REJETEE';
+  statutValidation?: 'EN_ATTENTE' | 'VALIDEE' | 'REJETEE' | 'ANNULEE' | 'A_CORRIGER';
   commentaireValidation?: string;
   dateValidation?: string;
   idDemandeur?: string;
@@ -158,6 +159,7 @@ export interface BaRepriseServiceSuiviDto extends BaRepriseServiceDto {
 @Injectable({ providedIn: 'root' })
 export class RhDemandesService {
   documentAbsence(id: string) { return this.http.get(`${API_BASE_URL}/reporting/autorisations-absence/${id}`, {responseType: 'blob'}); }
+  ficheAbsence(id: string) { return this.http.get(`${API_BASE_URL}/reporting/autorisations-absence/${id}/fiche`, {responseType: 'blob'}); }
   constructor(private readonly http: HttpClient) {}
   getCircuitApplicable(demarche: 'SORTIE' | 'ABSENCE' = 'SORTIE') { return this.http.get<RhCircuitDto>(`${API_BASE_URL}/rh/circuit`, {params:{demarche}}); }
 
@@ -166,7 +168,12 @@ export class RhDemandesService {
   getAbsencesAValider() { return this.http.get<BaAutorisationAbsenceDto[]>(`${API_BASE_URL}/autorisations-absence/a-valider`); }
   getSuiviAbsences(debut?: string, fin?: string) { let params=new HttpParams(); if(debut)params=params.set('debut',debut);if(fin)params=params.set('fin',fin);return this.http.get<BaAutorisationAbsenceDto[]>(`${API_BASE_URL}/autorisations-absence/suivi`,{params}); }
   getStatsAbsences(debut?: string, fin?: string) { let params=new HttpParams();if(debut)params=params.set('debut',debut);if(fin)params=params.set('fin',fin);return this.http.get<BaAbsenceStatsDto>(`${API_BASE_URL}/autorisations-absence/statistiques`,{params}); }
-  validerAbsence(id:string,etape:number,commentaire?:string) { let params=new HttpParams().set('etape',etape);if(commentaire)params=params.set('commentaire',commentaire);return this.http.put<BaAutorisationAbsenceDto>(`${API_BASE_URL}/autorisations-absence/${id}/valider`,null,{params}); }
+  validerAbsence(id: string, etape: number, commentaire?: string, empreinte?: string) {
+    let params = new HttpParams().set('etape', etape);
+    if (commentaire) params = params.set('commentaire', commentaire);
+    return this.http.put<BaAutorisationAbsenceDto>(`${API_BASE_URL}/autorisations-absence/${id}/valider`, null,
+      {params, headers: signatureHeaders(empreinte)});
+  }
   rejeterAbsence(id:string,etape:number,commentaire:string) { return this.http.put<BaAutorisationAbsenceDto>(`${API_BASE_URL}/autorisations-absence/${id}/rejeter`,null,{params:new HttpParams().set('etape',etape).set('commentaire',commentaire)}); }
   annulerAbsence(id:string) { return this.http.put<BaAutorisationAbsenceDto>(`${API_BASE_URL}/autorisations-absence/${id}/annuler`,null); }
   getRhDashboard(debut?: string, fin?: string, filter: RhDashboardFilter = {}): Observable<BaRhDashboardDto> {
@@ -197,10 +204,10 @@ export class RhDemandesService {
     return this.http.get<BaAutorisationSortieDto[]>(`${API_BASE_URL}/autorisation-sorties/a-valider`);
   }
 
-  validerAutorisationSortie(id: string, etape: number, commentaire?: string): Observable<BaAutorisationSortieDto> {
+  validerAutorisationSortie(id: string, etape: number, commentaire?: string, empreinte?: string): Observable<BaAutorisationSortieDto> {
     let params = new HttpParams().set('etape', etape);
     if (commentaire) params = params.set('commentaire', commentaire);
-    return this.http.put<BaAutorisationSortieDto>(`${API_BASE_URL}/autorisation-sorties/${id}/valider`, null, { params });
+    return this.http.put<BaAutorisationSortieDto>(`${API_BASE_URL}/autorisation-sorties/${id}/valider`, null, { params, headers: signatureHeaders(empreinte) });
   }
 
   rejeterAutorisationSortie(id: string, etape: number, commentaire: string): Observable<BaAutorisationSortieDto> {

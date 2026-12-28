@@ -107,4 +107,23 @@ describe('Fenêtre du workflow visuel', () => {
     expect(f.nativeElement.querySelector('dialog').open).toBeTrue();
     c.busy = false;c.saved({...c.working!, version: 8});expect(c.dirty).toBeFalse();c.close();
   });
+
+  it('insère un validateur par dépôt dans un brouillon libre uniquement', () => {
+    const f=open(); const c=f.componentInstance;
+    const src=f.nativeElement.querySelector('[data-item="DIRECTEUR"]') as HTMLElement;
+    const dest=f.nativeElement.querySelector('.workflow-node') as HTMLElement;
+    const dataTransfer=new DataTransfer();
+    src.dispatchEvent(new DragEvent('dragstart',{bubbles:true,dataTransfer}));
+    dest.dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer,clientY:dest.getBoundingClientRect().top+2}));
+    expect(c.selectedIndex).toBe(0);
+    expect(c.selectedNode?.step?.fonction).toBe('DIRECTEUR');
+    c.insertValidator({kind:'agent',item:'chief',target:'end',after:false});
+    expect(c.selectedNode?.step?.utilisateurs).toEqual(['chief']);
+    expect(model.definition.etapes.length).toBe(2);
+    c.close();c.openModel(model,true);f.detectChanges();
+    expect(f.nativeElement.querySelector('.validator-tray')).toBeNull();
+    c.insertValidator({kind:'agent',item:'chief',target:'end',after:false});
+    expect(c.nodes.length).toBe(2);
+    c.close();
+  });
 });

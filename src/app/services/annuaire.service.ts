@@ -48,6 +48,8 @@ export interface BaUserDto {
   telephone?: string;
   matricule?: string;
   fonction?: string;
+  codeFonctionMetier?: string;
+  intitulePoste?: string;
   emailPro?: string;
   telephoneFixe?: string;
   telephoneMobile?: string;
@@ -69,6 +71,7 @@ export interface BaAnnuaireAgentDto {
   nom?: string;
   prenom?: string;
   fonction?: string;
+  intitulePoste?: string;
   email?: string;
   emailPro?: string;
   numeroPoste?: string;

@@ -1,7 +1,7 @@
 <section class="section-stack directory-management"><header class="management-header"><div><span class="eyebrow">Référentiel agents</span><h1>Collaborateurs</h1><p>Gérez les coordonnées, les fonctions et les rattachements.</p></div><button class="btn btn--primary" type="button" (click)="startCreate()">Nouveau collaborateur</button></header><app-directory-nav [management]="true" />
 <p class="feedback" role="status" [class.error]="messageType==='error'" *ngIf="message && !showForm">{{message}}</p>
-<section class="card register"><div class="form-grid employee-filters"><label class="form-field">Rechercher<input type="search" name="employeeSearch" [(ngModel)]="searchQuery" (ngModelChange)="pageIndex=0" placeholder="Nom, e-mail, téléphone, matricule…" /></label><label class="form-field">Département<select name="employeeDepartment" [(ngModel)]="departmentFilter" (ngModelChange)="pageIndex=0"><option value="">Tous les départements</option><option *ngFor="let d of departements" [value]="d.id">{{d.nom}}</option></select></label><label class="form-field">Fonction<select name="employeeFunction" [(ngModel)]="functionFilter" (ngModelChange)="pageIndex=0"><option value="">Toutes les fonctions</option><option *ngFor="let f of functions" [value]="f">{{functionLabel(f)}}</option></select></label></div>
-<div class="register-summary" role="status">{{filteredEmployes.length}} collaborateur(s)</div><p *ngIf="loading" class="loading" role="status">Chargement…</p><div class="table-scroll"><table class="table"><thead><tr><th scope="col">Collaborateur</th><th scope="col">Fonction / organisation</th><th scope="col">Coordonnées</th><th scope="col">Fiche</th></tr></thead><tbody><tr *ngFor="let emp of pagedEmployes"><td><div class="employee-name"><span class="employee-avatar" aria-hidden="true">{{initials(emp.prenom,emp.nom)}}</span><div><strong>{{emp.prenom}} {{emp.nom}}</strong><small>{{emp.matricule || 'Matricule non renseigné'}}</small></div></div></td><td>{{functionLabel(emp.fonction)}}<small>{{emp.nomDepartement || 'Département non renseigné'}} · {{emp.nomService || 'Service non renseigné'}}</small></td><td>{{emp.emailPro || emp.email || 'E-mail non renseigné'}}<small>{{emp.telephone || 'Téléphone non renseigné'}}</small></td><td><button class="btn btn--outline" type="button" [disabled]="isSaving || isUpdating" (click)="selectEmploye(emp)">Modifier</button><button class="btn btn--light" type="button" [disabled]="!!deletingId || isSaving || isUpdating" (click)="requestDelete(emp)" [attr.aria-label]="'Supprimer '+emp.prenom+' '+emp.nom">Supprimer</button></td></tr></tbody></table></div><div class="empty-state" *ngIf="!loading && !filteredEmployes.length"><h2>Aucun collaborateur trouvé</h2><p>Élargissez la recherche ou ajoutez un collaborateur.</p></div><nav class="form-actions" aria-label="Pages des collaborateurs"><label>Par page <select name="employeePageSize" [(ngModel)]="pageSize" (ngModelChange)="pageIndex=0"><option [ngValue]="8">8</option><option [ngValue]="15">15</option><option [ngValue]="30">30</option></select></label><button class="btn btn--light" type="button" [disabled]="pageIndex===0" (click)="prevPage()">Précédent</button><span>Page {{pageIndex+1}} / {{totalPages}}</span><button class="btn btn--light" type="button" [disabled]="pageIndex+1>=totalPages" (click)="nextPage()">Suivant</button></nav></section>
+<section class="card register"><div class="form-grid employee-filters"><label class="form-field">Rechercher<input type="search" name="employeeSearch" [(ngModel)]="searchQuery" (ngModelChange)="pageIndex=0" placeholder="Nom, e-mail, téléphone, poste, agence…" /></label><label class="form-field">Département<select name="employeeDepartment" [(ngModel)]="departmentFilter" (ngModelChange)="pageIndex=0"><option value="">Tous les départements</option><option *ngFor="let d of departements" [value]="d.id">{{d.nom}}</option></select></label><label class="form-field">Fonction<select name="employeeFunction" [(ngModel)]="functionFilter" (ngModelChange)="pageIndex=0"><option value="">Toutes les fonctions</option><option *ngFor="let f of functions" [value]="f">{{functionLabel(f)}}</option></select></label></div>
+<div class="register-summary" role="status">{{filteredEmployes.length}} collaborateur(s)</div><p *ngIf="loading" class="loading" role="status">Chargement…</p><div class="table-scroll"><table class="table"><thead><tr><th scope="col">Collaborateur</th><th scope="col">Fonction / organisation</th><th scope="col">Coordonnées</th><th scope="col">Fiche</th></tr></thead><tbody><tr *ngFor="let emp of pagedEmployes"><td><div class="employee-name"><span class="employee-avatar" aria-hidden="true">{{initials(emp.prenom,emp.nom)}}</span><div><strong>{{emp.prenom}} {{emp.nom}}</strong><small>{{emp.matricule || 'Matricule non renseigné'}}</small></div></div></td><td>{{functionLabel(emp.fonction)}}<small *ngIf="emp.intitulePoste">{{emp.intitulePoste}}</small><small>{{emp.nomDepartement || 'Département non renseigné'}}{{emp.nomService ? ' · ' + emp.nomService : ''}}{{emp.nomAgence ? ' · ' + emp.nomAgence : ''}}</small></td><td>{{emp.emailPro || emp.email || 'E-mail non renseigné'}}<small>{{emp.telephone || 'Téléphone non renseigné'}}</small></td><td><button class="btn btn--outline" type="button" [disabled]="isSaving || isUpdating" (click)="selectEmploye(emp)">Modifier</button><button class="btn btn--light" type="button" [disabled]="!!deletingId || isSaving || isUpdating" (click)="requestDelete(emp)" [attr.aria-label]="'Supprimer '+emp.prenom+' '+emp.nom">Supprimer</button></td></tr></tbody></table></div><div class="empty-state" *ngIf="!loading && !filteredEmployes.length"><h2>Aucun collaborateur trouvé</h2><p>Élargissez la recherche ou ajoutez un collaborateur.</p></div><nav class="form-actions" aria-label="Pages des collaborateurs"><label>Par page <select name="employeePageSize" [(ngModel)]="pageSize" (ngModelChange)="pageIndex=0"><option [ngValue]="8">8</option><option [ngValue]="15">15</option><option [ngValue]="30">30</option></select></label><button class="btn btn--light" type="button" [disabled]="pageIndex===0" (click)="prevPage()">Précédent</button><span>Page {{pageIndex+1}} / {{totalPages}}</span><button class="btn btn--light" type="button" [disabled]="pageIndex+1>=totalPages" (click)="nextPage()">Suivant</button></nav></section>
   <dialog #editDialog class="management-dialog" aria-labelledby="employee-title" (cancel)="$event.preventDefault();resetForm()">
   <form class="reference-form" #employeForm="ngForm" (ngSubmit)="form.id?update(employeForm):create(employeForm)">
     <div class="page-header" style="margin-bottom: 1rem;">
@@ -14,114 +14,18 @@
     <div *ngIf="message" class="feedback" [class.feedback--error]="messageType === 'error'" [class.feedback--success]="messageType === 'success'">
       {{ message }}
     </div>
-    <p class="organisation-note">Pour un agent : chef de service en N+1, directeur du département en N+2. Les titulaires uniques sont proposés automatiquement. Un poste vacant n'empêche pas la création.</p><fieldset [disabled]="isSaving || isUpdating"><div class="form-grid">
-      <label class="form-field">
-        Nom <span class="required-star">*</span>
-        <input type="text" [(ngModel)]="form.nom" name="nom" required placeholder="Nom" />
-        <span class="badge badge--orange" *ngIf="submitted && employeForm.controls['nom']?.invalid">Requis</span>
-      </label>
-      <label class="form-field">
-        Prenom <span class="required-star">*</span>
-        <input type="text" [(ngModel)]="form.prenom" name="prenom" required placeholder="Prenom" />
-        <span class="badge badge--orange" *ngIf="submitted && employeForm.controls['prenom']?.invalid">Requis</span>
-      </label>
-      <label class="form-field">
-        Matricule
-        <input type="text" [(ngModel)]="form.matricule" name="matricule" placeholder="MAT-001" />
-      </label>
-      <label class="form-field">
-        Fonction
-        <select [(ngModel)]="form.fonction" name="fonction" (ngModelChange)="onFonctionChange()">
-          <option [ngValue]="undefined">Choisir</option>
-          <option *ngFor="let f of functions" [value]="f">{{functionLabel(f)}}</option>
-        </select>
-      </label>
-      <label class="form-field">
-        Sexe <span class="required-star">*</span>
-        <select [(ngModel)]="form.sexe" name="sexe" required>
-          <option>MASCULIN</option>
-          <option>FEMININ</option>
-        </select>
-        <span class="badge badge--orange" *ngIf="submitted && employeForm.controls['sexe']?.invalid">Requis</span>
-      </label>
-      <label class="form-field">
-        E-mail <span class="required-star">*</span>
-        <input type="email" [(ngModel)]="form.email" name="email" required placeholder="prenom.nom@bsic.bf" />
-        <span class="badge badge--orange" *ngIf="submitted && employeForm.controls['email']?.invalid">Requis</span>
-      </label>
-      <label class="form-field">
-        Téléphone <span class="required-star">*</span>
-        <input type="text" [(ngModel)]="form.telephone" name="telephone" required placeholder="+226 70 00 00 00" />
-        <span class="badge badge--orange" *ngIf="submitted && employeForm.controls['telephone']?.invalid">Requis</span>
-      </label>
-      <label class="form-field">
-        E-mail professionnel
-        <input type="email" [(ngModel)]="form.emailPro" name="emailPro" placeholder="email@bsic.bf" />
-      </label>
-      <label class="form-field">
-        Téléphone mobile
-        <input type="text" [(ngModel)]="form.telephoneMobile" name="telephoneMobile" placeholder="+226 70 00 00 01" />
-      </label>
-      <label class="form-field">
-        Poste
-        <input type="text" [(ngModel)]="form.telephoneFixe" name="telephoneFixe" placeholder="+226 25 00 00 00" />
-      </label>
-      <label class="form-field">
-        Département <span class="required-star">*</span>
-        <select [(ngModel)]="form.idDepartement" name="idDepartement" [required]="form.fonction==='AGENT' || form.fonction==='CHEF_SERVICE' || form.fonction==='DIRECTEUR'" (ngModelChange)="onDepartementChange()">
-          <option [ngValue]="undefined">Choisir</option>
-          <option *ngFor="let dep of departements" [value]="dep.id">{{ dep.nom }}</option>
-        </select>
-        <span class="badge badge--orange" *ngIf="submitted && employeForm.controls['idDepartement']?.invalid">Requis</span>
-      </label>
-      <label class="form-field" *ngIf="requiresServiceSelection">
-        Service <span class="required-star">*</span>
-        <select [(ngModel)]="form.idService" name="idService" [required]="form.fonction === 'AGENT'" [disabled]="!form.idDepartement" (ngModelChange)="onServiceChange()">
-          <option [ngValue]="undefined">Choisir</option>
-          <option *ngFor="let srv of filteredServices" [value]="srv.id">{{ srv.nom }}</option>
-        </select>
-        <span class="badge badge--orange" *ngIf="submitted && employeForm.controls['idService']?.invalid && form.fonction === 'AGENT'">Requis</span>
-      </label>
-      <label class="form-field">
-        Agence
-        <select [(ngModel)]="form.idAgence" name="idAgence" [disabled]="!form.idDepartement">
-          <option [ngValue]="undefined">Choisir</option>
-          <option *ngFor="let ag of filteredAgences" [value]="ag.id">{{ ag.nom }}</option>
-        </select>
-      </label>
-      <label class="form-field" *ngIf="form.fonction && form.fonction !== 'DIRECTEUR_GENERAL'">
-        {{form.fonction === 'AGENT' ? 'Supérieur N+1 · Chef de service' : 'Responsable direct (facultatif)'}}
-        <select [(ngModel)]="form.idSuperieur" name="idSuperieur" [disabled]="form.fonction === 'AGENT' && availableChefsService.length <= 1">
-          <option [ngValue]="undefined">Non renseigné</option>
-          <option *ngFor="let s of availableDirectSuperiors" [value]="s.id">{{ s.prenom }} {{ s.nom }} ({{ functionLabel(s.fonction) }})</option>
-        </select>
-        <ng-container *ngIf="form.fonction === 'AGENT'">
-          <small *ngIf="!form.idService">Choisissez d'abord le département et le service.</small>
-          <small *ngIf="form.idService && !availableChefsService.length">Aucun chef disponible pour ce service. Création autorisée sans N+1.</small>
-          <small *ngIf="availableChefsService.length === 1">Chef du service récupéré automatiquement.</small>
-          <small *ngIf="availableChefsService.length > 1">Plusieurs chefs disponibles. Précisez le titulaire de référence ; aucun n'est choisi arbitrairement.</small>
-        </ng-container>
-      </label>
-      <label class="form-field" *ngIf="requiresSecondarySuperior">
-        Supérieur N+2 · Directeur du département
-        <select [(ngModel)]="form.idSuperieurSecondaire" name="idSuperieurSecondaire" [disabled]="availableDirecteurs.length <= 1">
-          <option [ngValue]="undefined">Non renseigné</option>
-          <option *ngFor="let s of availableDirecteurs" [value]="s.id">{{ s.prenom }} {{ s.nom }}</option>
-        </select>
-        <small *ngIf="!form.idDepartement">Choisissez d'abord le département.</small>
-        <small *ngIf="form.idDepartement && !availableDirecteurs.length">Aucun directeur disponible pour ce département. Création autorisée sans N+2.</small>
-        <small *ngIf="availableDirecteurs.length === 1">Directeur récupéré automatiquement.</small>
-        <small *ngIf="availableDirecteurs.length > 1">Plusieurs directeurs disponibles. Précisez le titulaire de référence ; aucun n'est choisi arbitrairement.</small>
-      </label>
-    </div>
-    </fieldset><div class="form-actions">
-      <button class="btn btn--primary" type="button" *ngIf="!form.id" [disabled]="isSaving || isUpdating || !!deletingId" (click)="create(employeForm)">
+    <app-user-fields *ngIf="showForm" [form]="form" [departments]="departements" [agencies]="filteredAgences"
+            [services]="filteredServices" [superiors]="availableDirectSuperiors" [directors]="availableDirecteurs"
+            (functionChange)="onFonctionChange()" (departmentChange)="onDepartementChange()"
+            (serviceChange)="onServiceChange()" [busy]="isSaving || isUpdating"></app-user-fields>
+    <div class="form-actions">
+      <button class="btn btn--primary" type="submit" *ngIf="!form.id" [disabled]="isSaving || isUpdating || !!deletingId">
         <span *ngIf="isSaving" class="spinner" aria-hidden="true"></span>
-        {{ isSaving ? 'Enregistrement...' : 'Enregistrer' }}
+        {{ isSaving ? 'Enregistrement...' : 'Créer le compte' }}
       </button>
-      <button class="btn btn--outline" type="button" *ngIf="form.id" [disabled]="isSaving || isUpdating || !!deletingId" (click)="update(employeForm)">
+      <button class="btn btn--outline" type="submit" *ngIf="form.id" [disabled]="isSaving || isUpdating || !!deletingId">
         <span *ngIf="isUpdating" class="spinner spinner--dark" aria-hidden="true"></span>
-        {{ isUpdating ? 'Mise à jour...' : 'Mettre a jour' }}
+        {{ isUpdating ? 'Mise à jour...' : 'Enregistrer les modifications' }}
       </button>
       <button class="btn btn--light" type="button" [disabled]="isSaving || isUpdating || !!deletingId" (click)="resetForm()">Annuler</button>
     </div>

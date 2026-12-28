@@ -13,6 +13,7 @@ export interface BaPlateformeDto {
   typePlateforme?: 'RESEAUX' | 'CORE_BANKING';
   idCircuit?: string;
   libelleCircuit?: string;
+  circuitDisponible?: boolean;
 }
 
 export interface BaEtapeDefinitionDto {

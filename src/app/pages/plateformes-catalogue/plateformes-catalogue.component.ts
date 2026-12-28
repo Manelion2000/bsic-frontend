@@ -17,7 +17,7 @@ export class PlateformesCatalogueComponent implements OnInit, OnDestroy {
   dependencies: PlateformeReference[] = [];history: PlateformeRevision[] = [];historyPage = 0;historyLoading = false;
   pendingManuels: ManuelSelection[] = [];manuelsRetires: string[] = [];draggingManuels = false;downloadingManuel = '';
   private downloadSub?: Subscription;
-  filter: PlateformeFiltre = {recherche:'',categorie:'',cycleVie:'',criticite:'',departementId:'',archivees:false,page:0,size:20};
+  filter: PlateformeFiltre = {etatCircuit:'',recherche:'',categorie:'',cycleVie:'',criticite:'',departementId:'',archivees:false,page:0,size:20};
   loading = false;opening = false;saving = false;editing = false;tab: Tab = 'general';error = '';dialogError = '';message = '';
   archiveAction = false;archiveMotif = '';private loadSub?: Subscription;private detailSub?: Subscription;private historySub?: Subscription;private routeSub?: Subscription;private dependencySub?: Subscription;
   readonly tabs: {id: Tab;label: string}[] = [{id:'general',label:'Vue générale'},{id:'responsables',label:'Responsabilités'},

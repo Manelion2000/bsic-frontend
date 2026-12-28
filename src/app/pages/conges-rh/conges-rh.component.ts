@@ -28,7 +28,7 @@ export class CongesRhComponent implements OnInit,OnDestroy {
   importation:any={arrete:'',source:'',lignes:[]};importPreview:any;reviewedImport:any;
   readonly dayNames=['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'];
   readonly dayCodes=['MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY','SUNDAY'];
-  readonly functions=choices(['AGENT|Agent','CHEF_SERVICE|Chef de service','DIRECTEUR|Directeur','DIRECTEUR_GENERAL_ADJOINT|DGA','DIRECTEUR_GENERAL|DG']);
+  readonly functions=choices(['AGENT|Agent','CHEF_SERVICE|Chef de service','CHEF_AGENCE|Chef d’agence','DIRECTEUR|Directeur','DIRECTEUR_GENERAL_ADJOINT|DGA','DIRECTEUR_GENERAL|DG']);
   readonly portions=choices(['MATIN|Matin','APRES_MIDI|Après-midi']); readonly yesNo=yesNo;
   private destroyed=new Subject<void>();
   constructor(public api:CongesService){}

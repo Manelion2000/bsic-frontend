@@ -99,7 +99,9 @@ export class HabilitationsFichesComponent implements OnInit {
       return;
     }
     const selected = this.plateformes.filter((p) => p.id && this.selectedPlateformeIds.includes(p.id));
-    const circuitIds = Array.from(new Set(selected.map((p) => p.idCircuit).filter(Boolean)));
+    const disponibles = selected.length === this.selectedPlateformeIds.length
+      && selected.every(p => !!p.idCircuit && p.circuitDisponible !== false);
+    const circuitIds = disponibles ? Array.from(new Set(selected.map(p => p.idCircuit))) : [];
     this.form.idsPlateformes = selected.map((p) => p.id as string);
     this.form.nomsPlateformes = selected.map((p) => p.nom || '');
     this.form.nomPlateforme = selected.map((p) => p.nom).filter(Boolean).join(', ');
@@ -146,9 +148,7 @@ export class HabilitationsFichesComponent implements OnInit {
   selectFiche(fiche: BaFicheHabilitationDto): void {
     this.form = { ...fiche };
     this.selectedEmployeId = fiche.idEmploye || '';
-    this.selectedPlateformeIds = fiche.idsPlateformes?.length
-      ? [...fiche.idsPlateformes]
-      : this.plateformes.filter((p) => p.idCircuit === fiche.idCircuit).slice(0, 1).map((p) => p.id as string);
+    this.selectedPlateformeIds = [...(fiche.idsPlateformes || [])];
     this.selectedPlateformeId = this.selectedPlateformeIds[0] || '';
     this.showForm = true;
   }
@@ -201,7 +201,13 @@ export class HabilitationsFichesComponent implements OnInit {
           this.resetForm();
           this.loadFiches();
         },
-        error: (err) => (this.message = this.extractError(err, 'Erreur lors de la creation.'))
+        error: err => {
+          this.message = this.extractError(err, 'Erreur lors de la création.');
+          if (err.status === 409) this.habilitationsService.getPlateformes().subscribe({
+            next: data => { this.plateformes = data; this.loadPlateformeRoles(); },
+            error: () => { this.message = 'Rechargez les plateformes pour vérifier les affectations.'; }
+          });
+        }
       });
     };
 

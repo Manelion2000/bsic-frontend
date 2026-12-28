@@ -1,7 +1,7 @@
 import { TemporaryPasswordComponent } from '../../shared/temporary-password.component';
 import { TemporaryCredential } from '../../services/users.service';
 import { DirectoryNavComponent } from '../../shared/directory-nav.component';
-import { directoryMatches, directoryFunction, directoryInitials } from '../../shared/directory.utils';
+import { MAIN_FUNCTIONS, directoryMatches, directoryFunction, directoryInitials } from '../../shared/directory.utils';
 import { Component, OnInit, ElementRef, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, NgForm } from '@angular/forms';
@@ -9,12 +9,13 @@ import { AnnuaireService, BaUserDto, BaServiceDto, BaDepartementDto, BaAgenceDto
 import { UsersService } from '../../services/users.service';
 
 import { extractErrorMessage } from '../../shared/error.utils';
+import { UserFieldsComponent } from '../../shared/user-fields.component';
 import { agentHierarchyCandidates, fillAgentHierarchy } from '../../shared/agent-hierarchy.utils';
 
 @Component({
   selector: 'app-annuaire-employes',
   standalone: true,
-  imports: [CommonModule, FormsModule, DirectoryNavComponent, TemporaryPasswordComponent],
+  imports: [CommonModule, FormsModule, UserFieldsComponent, DirectoryNavComponent, TemporaryPasswordComponent],
   templateUrl: './annuaire-employes.component.html',
   styleUrl: './annuaire-employes.component.scss'
 })
@@ -24,14 +25,15 @@ export class AnnuaireEmployesComponent implements OnInit {
   pendingDelete?:BaUserDto;
   credential?:TemporaryCredential;
   loading=false;departmentFilter='';functionFilter='';functionLabel=directoryFunction;initials=directoryInitials;
-  functions=['AGENT','CHEF_SERVICE','DIRECTEUR','DIRECTEUR_GENERAL_ADJOINT','DIRECTEUR_GENERAL'];
+  readonly functions = MAIN_FUNCTIONS;
   employes: BaUserDto[] = [];
   allUsers: BaUserDto[] = [];
   services: BaServiceDto[] = [];
   departements: BaDepartementDto[] = [];
   agences: BaAgenceDto[] = [];
   searchQuery = '';
-  form: BaUserDto = { sexe: 'MASCULIN' };
+  @ViewChild(UserFieldsComponent) fields?: UserFieldsComponent;
+  form: BaUserDto = { fonction: 'AGENT' };
   message = '';
   messageType: 'success' | 'error' = 'success';
   isSaving = false;
@@ -75,7 +77,7 @@ export class AnnuaireEmployesComponent implements OnInit {
     return this.agences.filter((a) => a.idDepartement === this.form.idDepartement);
   }
 
-  get filteredEmployes():BaUserDto[]{return this.allUsers.filter(u=>(!this.departmentFilter||u.idDepartement===this.departmentFilter)&&(!this.functionFilter||u.fonction===this.functionFilter)&&directoryMatches([u.nom,u.prenom,u.emailPro,u.email,u.matricule,u.nomDepartement,u.nomService,u.nomAgence,u.telephone,u.telephoneFixe,this.functionLabel(u.fonction)],this.searchQuery)).sort((a,b)=>[a.nom,a.prenom].join(' ').localeCompare([b.nom,b.prenom].join(' '),'fr'));}
+  get filteredEmployes():BaUserDto[]{return this.allUsers.filter(u=>(!this.departmentFilter||u.idDepartement===this.departmentFilter)&&(!this.functionFilter||u.fonction===this.functionFilter)&&directoryMatches([u.nom,u.prenom,u.emailPro,u.email,u.matricule,u.intitulePoste,u.nomDepartement,u.nomService,u.nomAgence,u.telephone,u.telephoneFixe,this.functionLabel(u.fonction)],this.searchQuery)).sort((a,b)=>[a.nom,a.prenom].join(' ').localeCompare([b.nom,b.prenom].join(' '),'fr'));}
   load(): void {if(this.loading)return;this.loading=true;this.usersService.getUsers().subscribe({next:data=>{this.allUsers=data||[];this.employes=this.allUsers;this.pageIndex=0;this.loading=false;if(this.showForm)this.fillHierarchy();},error:err=>{this.loading=false;this.setFeedback(this.extractError(err,'Impossible de charger les collaborateurs.'),'error');}});}
 
   loadRefs(): void {
@@ -94,18 +96,20 @@ export class AnnuaireEmployesComponent implements OnInit {
   resetForm(): void {
     if(this.isSaving||this.isUpdating)return;this.dialog?.nativeElement.close();
     this.submitted = false;
-    this.form = { sexe: 'MASCULIN' };
+    this.form = { fonction: 'AGENT' };
     this.showForm = false;
   }
 
   startCreate(): void {
     if(this.isSaving||this.isUpdating)return;
     this.submitted = false;
-    this.form = { sexe: 'MASCULIN' };
+    this.form = { fonction: 'AGENT' };
     this.showForm = true;this.submitted=false;this.message='';this.dialog.nativeElement.showModal();
   }
 
   onDepartementChange(): void {
+    this.form.idSuperieur = undefined;
+    this.form.idSuperieurSecondaire = undefined;
     if (!this.form.idDepartement) {
       this.form.idService = undefined;
       this.form.idAgence = undefined;
@@ -134,7 +138,8 @@ export class AnnuaireEmployesComponent implements OnInit {
     }
     this.form.idSuperieurSecondaire = undefined;
     if (f === 'DIRECTEUR_GENERAL') {
-      this.form.idSuperieur = undefined;
+      this.form.idDepartement = undefined;
+      this.form.idAgence = undefined;
     }
   }
 
@@ -159,6 +164,7 @@ export class AnnuaireEmployesComponent implements OnInit {
       case 'AGENT':
         return this.availableChefsService;
       case 'CHEF_SERVICE':
+      case 'CHEF_AGENCE':
         return this.availableDirecteurs;
       case 'DIRECTEUR':
       case 'DIRECTEUR_GENERAL_ADJOINT':
@@ -177,7 +183,7 @@ export class AnnuaireEmployesComponent implements OnInit {
   }
 
   get requiresAgenceSelection(): boolean {
-    return false;
+    return this.form.fonction === 'CHEF_AGENCE';
   }
 
   create(formRef: NgForm): void {
@@ -185,14 +191,15 @@ export class AnnuaireEmployesComponent implements OnInit {
     this.submitted = true;
     if (formRef.invalid) {
       formRef.control.markAllAsTouched();
-      this.setFeedback('Veuillez renseigner les champs obligatoires.', 'error');
+      this.fields?.focusFirstInvalid();
+      this.setFeedback('Vérifiez les champs signalés dans le formulaire.', 'error');
       return;
     }
     if (!this.validateHierarchySelection()) {
       return;
     }
     this.isSaving = true;
-    const payload: any = {
+    const payload: BaUserDto = {
       ...this.form,
       username: this.form.email || this.form.emailPro,
       email: this.form.email || this.form.emailPro,
@@ -201,7 +208,7 @@ export class AnnuaireEmployesComponent implements OnInit {
     };
     this.usersService.createUser(payload).subscribe({
       next: (created) => {
-        this.setFeedback('Utilisateur cree avec succes.', 'success');
+        this.setFeedback('Utilisateur créé avec succès.', 'success');
         this.isSaving = false;
         this.resetForm();
         this.credential=created?.initialCredential;
@@ -219,7 +226,8 @@ export class AnnuaireEmployesComponent implements OnInit {
     this.submitted = true;
     if (formRef.invalid) {
       formRef.control.markAllAsTouched();
-      this.setFeedback('Veuillez renseigner les champs obligatoires.', 'error');
+      this.fields?.focusFirstInvalid();
+      this.setFeedback('Vérifiez les champs signalés dans le formulaire.', 'error');
       return;
     }
     if (!this.validateHierarchySelection()) {
@@ -230,9 +238,9 @@ export class AnnuaireEmployesComponent implements OnInit {
       return;
     }
     this.isUpdating = true;
-    this.usersService.updateUser(this.form.id, this.form as any).subscribe({
+    this.usersService.updateUser(this.form.id, { ...this.form, username: this.form.email }).subscribe({
       next: () => {
-        this.setFeedback('Utilisateur mis a jour avec succes.', 'success');
+        this.setFeedback('Utilisateur mis à jour avec succès.', 'success');
         this.isUpdating = false;
         this.resetForm();
         this.load();
@@ -276,6 +284,11 @@ export class AnnuaireEmployesComponent implements OnInit {
   }
 
   private validateHierarchySelection(): boolean {
+    if (this.requiresAgenceSelection && (!this.form.idDepartement || !this.form.idAgence ||
+        !this.filteredAgences.some(agency => agency.id === this.form.idAgence))) {
+      this.setFeedback('Choisissez une agence du département sélectionné.', 'error');
+      return false;
+    }
     if(this.form.fonction==='AGENT' && (!this.form.idDepartement||!this.form.idService)){this.setFeedback('Choisissez un département et un service pour cet agent.','error');return false;}
     if(this.form.idSuperieur && this.form.idSuperieur===this.form.idSuperieurSecondaire){this.setFeedback('Les deux responsables doivent être différents.','error');return false;}
     if(this.form.id && (this.form.idSuperieur===this.form.id||this.form.idSuperieurSecondaire===this.form.id)){this.setFeedback('Un collaborateur ne peut pas être son propre responsable.','error');return false;}

@@ -6,15 +6,14 @@
       <p class="page-header__subtitle">Gestion du circuit de validation</p>
     </div>
     <div class="page-header__actions">
-      <button class="btn btn--outline" (click)="toggleCircuitConfig()">
+      <button class="btn btn--outline" (click)="goToCircuits()">
         <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
           <path d="M3 3v5h5"/>
           <circle cx="12" cy="12" r="3"/>
         </svg>
-        Configurer Circuit
+        Circuits de validation
       </button>
-      <button class="btn btn--outline" (click)="goToEtapes()">Étapes</button>
       <button class="btn btn--outline" (click)="goToPlateformes()">Plateformes</button>
       <button class="btn btn--outline" (click)="goToFiches()">Fiches</button>
       <button class="btn btn--primary" (click)="createNewFiche()" *ngIf="ficheId">
@@ -24,104 +23,6 @@
         </svg>
         Nouvelle fiche
       </button>
-    </div>
-  </div>
-
-  <!-- Configuration du circuit -->
-  <div class="circuit-config-section" *ngIf="showCircuitConfig">
-    <div class="card">
-      <div class="card-header">
-        <h3 class="card-title">Configuration du Circuit de Validation</h3>
-        <p class="card-subtitle">Définir l'ordre des étapes pour une plateforme</p>
-      </div>
-      <div class="card-body">
-        <form class="form">
-          <div class="form-grid">
-            <div class="form-field">
-              <label class="form-field__label">Nom du Circuit *</label>
-              <input type="text" class="form-field__input" [(ngModel)]="circuitForm.nomCircuit" 
-                     name="nomCircuit" placeholder="Ex: Circuit Standard DIT-DRH-DGA-DG" required>
-            </div>
-            <div class="form-field">
-              <label class="form-field__label">Plateforme *</label>
-              <select class="form-field__input" [(ngModel)]="circuitForm.plateformeId" name="plateformeId" required>
-                <option value="">Sélectionner une plateforme</option>
-                <option *ngFor="let plateforme of plateformes" [value]="plateforme.id">
-                  {{ plateforme.nom }}
-                </option>
-              </select>
-            </div>
-          </div>
-          
-          <!-- Étapes disponibles -->
-          <div class="etapes-selection">
-            <h4 class="section-title">Étapes disponibles</h4>
-            <div class="etapes-grid">
-              <div class="etape-card" 
-                   *ngFor="let etape of etapesDefinitions" 
-                   [class.etape-card--selected]="circuitForm.etapesIds.includes(etape.id!)"
-                   (click)="toggleEtapeSelection(etape.id!)">
-                <div class="etape-card__content">
-                  <div class="etape-info">
-                    <h5 class="etape-title">{{ etape.libelle }}</h5>
-                    <span class="etape-type">{{ etape.type }}</span>
-                    <span class="etape-fonction" *ngIf="etape.fonctionRequise">{{ etape.fonctionRequise }}</span>
-                  </div>
-                  <div class="etape-selection-indicator">
-                    <svg class="check-icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <polyline points="20 6 9 17 4 12"/>
-                    </svg>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Étapes sélectionnées avec ordre -->
-          <div class="etapes-ordonnees" *ngIf="circuitForm.etapesIds.length > 0">
-            <h4 class="section-title">Ordre des étapes du circuit</h4>
-            <div class="etapes-list">
-              <div class="etape-ordonnee-item" 
-                   *ngFor="let etapeId of circuitForm.etapesIds; let i = index">
-                <div class="etape-ordre">{{ i + 1 }}</div>
-                <div class="etape-content">
-                      <h5 class="etape-title">{{ getEtapesSelectionnees()[i].libelle }}</h5>
-                      <span class="etape-type">{{ getEtapesSelectionnees()[i].type }}</span>
-                </div>
-                <div class="etape-controls">
-                  <button class="btn btn--ghost btn--small" 
-                          (click)="moveEtapeUp(i)" 
-                          [disabled]="i === 0"
-                          title="Monter">
-                    <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <polyline points="18 15 12 9 6 15"/>
-                    </svg>
-                  </button>
-                  <button class="btn btn--ghost btn--small" 
-                          (click)="moveEtapeDown(i)" 
-                          [disabled]="i === circuitForm.etapesIds.length - 1"
-                          title="Descendre">
-                    <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <polyline points="6 9 12 15 18 9"/>
-                    </svg>
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="form-actions">
-            <button type="button" class="btn btn--outline" (click)="resetCircuitForm()">
-              Annuler
-            </button>
-            <button type="button" class="btn btn--primary" 
-                    [disabled]="loading || circuitForm.etapesIds.length === 0 || !circuitForm.nomCircuit"
-                    (click)="configurerCircuit()">
-              {{ loading ? 'Configuration...' : 'Configurer le circuit' }}
-            </button>
-          </div>
-        </form>
-      </div>
     </div>
   </div>
 
@@ -146,10 +47,10 @@
             </div>
             <div class="form-field">
               <label class="form-field__label">Plateforme *</label>
-              <select class="form-field__input" [(ngModel)]="ficheForm.idPlateformeRole" name="idPlateformeRole" required>
-                <option value="">Sélectionner un rôle</option>
-                <option *ngFor="let role of roles" [value]="role.id">
-                  {{ role.nomPlateforme }} - {{ role.nom }}
+              <select class="form-field__input" [(ngModel)]="plateforme" name="plateforme" required>
+                <option [ngValue]="null">Sélectionner une plateforme</option>
+                <option *ngFor="let p of plateformes" [ngValue]="p" [disabled]="!p.idCircuit || p.circuitDisponible === false">
+                  {{p.nom}} · {{!p.idCircuit ? 'Sans circuit' : p.circuitDisponible === false ? 'Circuit indisponible' : p.libelleCircuit}}
                 </option>
               </select>
             </div>
@@ -187,7 +88,7 @@
         <div class="fiche-header">
           <div class="fiche-titles">
             <h3 class="card-title">{{ fiche.nomCompletEmploye }}</h3>
-            <p class="card-subtitle">{{ fiche.nomPlateforme }} - {{ fiche.nomRole }}</p>
+            <p class="card-subtitle">{{ fiche.nomPlateforme }} · {{ fiche.nomCircuit }}</p>
           </div>
           <div class="fiche-badges">
             <span class="badge" [class]="getStatutClass(fiche.statutHabilitation!)">

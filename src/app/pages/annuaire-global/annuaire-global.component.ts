@@ -94,7 +94,7 @@ export class AnnuaireGlobalComponent implements OnInit, OnDestroy {
     if(this.isPublicView&&!this.hasSearched)return [];
     return this.contacts.filter(a=>(!this.functionFilter||a.fonction===this.functionFilter)&&directoryMatches([
       a.nom,a.prenom,a.fonction,this.functionLabel(a.fonction),a.emailPro,a.email,a.numeroPoste,a.telephone,
-      ...(!this.isPublicView?[a.telephoneSecondaire]:[]),a.nomService,a.nomAgence,a.departementNom
+      ...(!this.isPublicView?[a.intitulePoste,a.telephoneSecondaire]:[]),a.nomService,a.nomAgence,a.departementNom
     ],this.searchTerm)).sort((a,b)=>{
       if(this.sort==='department'){const diff=a.departementNom.localeCompare(b.departementNom,'fr');if(diff)return diff;}
       return [a.nom,a.prenom].join(' ').localeCompare([b.nom,b.prenom].join(' '),'fr');
@@ -131,6 +131,6 @@ export class AnnuaireGlobalComponent implements OnInit, OnDestroy {
   closeContact(){this.dialog?.nativeElement.close();this.selected=undefined;this.feedback='';}
   async copyContact(){if(!this.selected)return;const a=this.selected;try{await navigator.clipboard.writeText([
     this.fullName(a),this.functionLabel(a.fonction),a.departementNom,a.nomService,a.nomAgence,a.emailPro||a.email,a.telephone,a.numeroPoste,
-    ...(!this.isPublicView?[a.telephoneSecondaire]:[])
+    ...(!this.isPublicView?[a.intitulePoste,a.telephoneSecondaire]:[])
   ].filter(Boolean).join('\n'));this.feedback='Coordonnées copiées.';}catch{this.feedback='La copie est indisponible. Vous pouvez sélectionner les coordonnées ci-dessous.';}}
 }

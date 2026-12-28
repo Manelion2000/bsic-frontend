@@ -1,3 +1,5 @@
+import { FonctionsMetierService } from '../../services/fonctions-metier.service';
+import { of } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -18,6 +20,7 @@ describe('Assignation de rôles depuis le formulaire utilisateur', () => {
     notifications = jasmine.createSpyObj('NotificationService', ['showError', 'showSuccess', 'showWarning']);
     await TestBed.configureTestingModule({imports: [UsersComponent], providers: [
       provideHttpClient(), provideHttpClientTesting(),
+      {provide: FonctionsMetierService, useValue: {liste: () => of([{code:'FCT-001',fonction:'AGENT',libelle:'Chargé de clientèle',actif:true}])}},
       {provide: NotificationService, useValue: notifications},
       {provide: AuthService, useValue: {getToken: () => null}},
       {provide: AnnuaireService, useValue: {}}, {provide: ProfilsService, useValue: {}}
@@ -33,7 +36,7 @@ describe('Assignation de rôles depuis le formulaire utilisateur', () => {
     c.departements = [{id: 'dept', nom: 'Département'}];
     c.services = [{id: 'svc', nom: 'Service', idDepartement: 'dept'}];
     const user: BaUserDto = {id: 'agent', nom: 'Agent', prenom: 'Test', email: 'agent@example.test',
-      telephone: '12345678', sexe: 'MASCULIN', fonction: 'AGENT', idDepartement: 'dept', idService: 'svc',
+      telephone: '12345678', sexe: 'MASCULIN', fonction: 'AGENT', codeFonctionMetier:'FCT-001', intitulePoste:'Chargé de clientèle', idDepartement: 'dept', idService: 'svc',
       activated: true, locked: false, roles};
     c.users = [user];
     f.detectChanges();
@@ -49,6 +52,8 @@ describe('Assignation de rôles depuis le formulaire utilisateur', () => {
     f.nativeElement.querySelector('button[type="submit"]').click();
     const request = http.expectOne('/api/users/agent');
     expect(request.request.method).toBe('PUT');
+    expect(request.request.body.codeFonctionMetier).toBe('FCT-001');
+    expect(request.request.body.intitulePoste).toBeUndefined();
     return request;
   }
 

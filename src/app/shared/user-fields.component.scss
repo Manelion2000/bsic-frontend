@@ -1,0 +1,28 @@
+:host { display: block; min-width: 0; color: var(--bsic-navy, #173451); }
+.hint, small { color: #53667b; font-size: .82rem; font-weight: 400; line-height: 1.4; }
+.hint { margin: 0 0 1rem; }
+fieldset { min-width: 0; margin: 0 0 1.25rem; padding: 0; border: 0; }
+legend { display: flex; align-items: center; gap: .6rem; font-weight: 700; font-size: 1rem; padding: 0; margin-bottom: .85rem; }
+legend span { background: var(--bsic-navy, #123b64); color: white; border-radius: 50%; width: 1.65rem; line-height: 1.65rem; text-align: center; font-size: .85rem; }
+.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem 1rem; border-bottom: 1px solid #dae3ec; padding-bottom: 1.25rem; }
+label { display: flex; flex-direction: column; gap: .35rem; min-width: 0; font-weight: 600; font-size: .88rem; }
+input, select { scroll-margin-block: 8rem; width: 100%; min-width: 0; box-sizing: border-box; min-height: 2.7rem; padding: .55rem .7rem; border-radius: .5rem; color: #102f50; border: 1px solid #adbed0; background: white; font: inherit; font-weight: 400; }
+input:focus, select:focus { outline: 3px solid #c8e4fa; border-color: #166396; }
+:disabled:is(input, select) { color: #53667b; background: #f1f5f9; opacity: 1; }
+.warning { color: #a02a1b; }
+.ng-touched.ng-invalid, :host-context(.ng-submitted) .ng-invalid { border-color: #b53121; background: #fff8f6; }
+.fields label:last-child:nth-child(odd) { grid-column: 1 / -1; }
+@media (max-width: 660px) {
+  .fields { grid-template-columns: minmax(0, 1fr); }
+  input, select { font-size: 1rem; }
+}
+
+.job { display: grid; align-content: start; min-width: 0; gap: .35rem; }
+.job input { min-height: 2.15rem; padding-block: .35rem; }
+.link { background: transparent; border: 0; padding: .3rem 0; justify-self: start; color: var(--bsic-primary-dark, #155842); cursor: pointer; font: inherit; font-size: .85rem; font-weight: 650; }
+.link:hover { text-decoration: underline; }
+dialog { color: inherit; width: min(28rem, calc(100vw - 2rem)); border: 1px solid #ccd9df; border-radius: 1rem; padding: 1.5rem; }
+dialog::backdrop { background: #10263880; }
+h3 { margin-top: 0; }
+dialog p { font-size: .9rem; line-height: 1.5; }
+.dialog-actions { margin-top: 1.25rem; display: flex; justify-content: flex-end; flex-wrap: wrap; gap: .6rem; }

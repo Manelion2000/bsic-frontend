@@ -123,7 +123,7 @@
       <label class="form-field">
         Plateformes
         <select [(ngModel)]="selectedPlateformeIds" name="selectedPlateformeIds" required multiple size="5" (ngModelChange)="loadPlateformeRoles()">
-          <option *ngFor="let p of plateformes" [value]="p.id">{{ p.nom }}</option>
+          <option *ngFor="let p of plateformes" [value]="p.id" [disabled]="!p.idCircuit || p.circuitDisponible === false">{{ p.nom }}{{ !p.idCircuit ? ' — sans circuit' : p.circuitDisponible === false ? ' — circuit indisponible' : '' }}</option>
         </select>
       </label>
       <label class="form-field">

@@ -24,6 +24,15 @@ describe('Catalogue des plateformes',()=>{
     const f = fixture();expect(f.nativeElement.textContent).toContain('Core Banking');expect(f.nativeElement.textContent).toContain('Référent');expect(f.nativeElement.querySelector('.platform-card').tagName).toBe('BUTTON');
     f.componentInstance.filter.criticite = 'CRITIQUE';f.componentInstance.filter.archivees = true;f.componentInstance.reload(1);expect(api.list.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({criticite:'CRITIQUE',archivees:true,page:1}));
   });
+  it('filtre toutes les pages par disponibilité du circuit',()=>{
+    api.configuration.and.returnValue(of({...config,habilitations:true}));
+    api.list.and.returnValue(of({...page,content:[{...page.content[0],circuit:{id:'c',nom:'Ancien circuit',actif:false}}]}));
+    const f=fixture();
+    expect(f.nativeElement.querySelector('.platform-card').textContent).toContain('Ancien circuit (indisponible)');
+    f.componentInstance.filter.etatCircuit='INDISPONIBLE';
+    f.componentInstance.reload(1);
+    expect(api.list.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({etatCircuit:'INDISPONIBLE',page:1}));
+  });
   it('ouvre une fiche en lecture seule et permet de parcourir les dépendances',()=>{
     api.configuration.and.returnValue(of({...config,gerer:false}));const f = fixture();const c = f.componentInstance;c.open('p');f.detectChanges();
     expect(f.nativeElement.querySelector('dialog').open).toBeTrue();expect(f.nativeElement.querySelector('.dialog-footer').textContent).not.toContain('Modifier');c.setTab('architecture');f.detectChanges();

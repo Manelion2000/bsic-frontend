@@ -1,5 +1,5 @@
 export function directoryText(value: string | undefined | null): string {
-  return (value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('fr').trim();
+  return (value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/’/g, "'").toLocaleLowerCase('fr').trim();
 }
 
 export function directoryMatches(values: (string | undefined | null)[], query: string): boolean {
@@ -9,9 +9,13 @@ export function directoryMatches(values: (string | undefined | null)[], query: s
       (value || '').replace(/\D/g, '').includes(word.replace(/\D/g, '')))));
 }
 
+export const MAIN_FUNCTIONS = [
+  'AGENT', 'CHEF_SERVICE', 'CHEF_AGENCE', 'DIRECTEUR', 'DIRECTEUR_GENERAL_ADJOINT', 'DIRECTEUR_GENERAL'
+];
+
 export function directoryFunction(value?: string): string {
   const labels: Record<string, string> = {
-    AGENT: 'Agent', CHEF_SERVICE: 'Chef de service', DIRECTEUR: 'Directeur de département',
+    AGENT: 'Agent', CHEF_SERVICE: 'Chef de service', CHEF_AGENCE: 'Chef d’agence', DIRECTEUR: 'Directeur de département',
     DIRECTEUR_GENERAL_ADJOINT: 'Directeur général adjoint', DIRECTEUR_GENERAL: 'Directeur général'
   };
   return labels[value || ''] || value?.replace(/_/g, ' ') || 'Fonction non renseignée';

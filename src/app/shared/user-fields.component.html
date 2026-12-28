@@ -1,0 +1,136 @@
+<p class="hint">Les champs marqués d’un astérisque sont obligatoires.</p>
+<fieldset [disabled]="busy">
+  <legend><span>1</span> Identité</legend>
+  <div class="fields">
+    <label>Nom *
+      <input name="nom" [(ngModel)]="form.nom" required maxlength="50" pattern=".*\S.*" autocomplete="off">
+    </label>
+    <label>Prénom(s) *
+      <input name="prenom" [(ngModel)]="form.prenom" required maxlength="50" pattern=".*\S.*" autocomplete="off">
+    </label>
+    <label>Matricule
+      <input name="matricule" [(ngModel)]="form.matricule" placeholder="Ex. MAT-001">
+    </label>
+    <label>Sexe *
+      <select name="sexe" [(ngModel)]="form.sexe" required>
+        <option [ngValue]="undefined">Sélectionner</option>
+        <option value="FEMININ">Féminin</option>
+        <option value="MASCULIN">Masculin</option>
+      </select>
+    </label>
+  </div>
+</fieldset>
+
+<fieldset [disabled]="busy">
+  <legend><span>2</span> Fonction et affectation</legend>
+  <div class="fields">
+    <label>Fonction principale *
+      <select name="fonction" [(ngModel)]="form.fonction" (ngModelChange)="changeFunction()" required>
+        <option [ngValue]="undefined" disabled>Choisir la fonction principale</option>
+        <option *ngFor="let code of functions" [value]="code" [disabled]="agentOnly && code !== 'AGENT'">{{ functionLabel(code) }}</option>
+      </select>
+      <small>Détermine la hiérarchie et le circuit de validation.</small>
+    </label>
+    <div class="job">
+      <label for="job-code">Fonction métier *</label>
+      <input *ngIf="eligibleJobs.length > 1" type="search" aria-label="Filtrer les fonctions métier"
+        placeholder="Filtrer par libellé ou code…" [(ngModel)]="jobSearch" [ngModelOptions]="{standalone:true}"
+        (keydown.enter)="$event.preventDefault()">
+      <select id="job-code" name="codeFonctionMetier" [(ngModel)]="form.codeFonctionMetier"
+        (ngModelChange)="jobSearch = ''" required>
+        <option [ngValue]="undefined" disabled>{{ loading ? 'Chargement…' : 'Choisir une fonction métier' }}</option>
+        <option *ngIf="!loading && !jobError && retainedJob" [value]="retainedJob">{{ form.intitulePoste }} · inactive, affectation actuelle</option>
+        <option *ngFor="let job of visibleJobs" [value]="job.code">{{ job.libelle }} · {{ job.code }}</option>
+      </select>
+      <small *ngIf="!loading && !jobError && retainedJob && form.codeFonctionMetier === retainedJob">
+        Cette fonction est inactive. Vous pouvez la conserver pour ce compte ou choisir une fonction active.
+      </small>
+      <small *ngIf="jobError" role="alert" class="warning">{{ jobError }}
+        <button type="button" class="link" (click)="loadJobs()">Réessayer</button>
+      </small>
+      <small *ngIf="!loading && !jobError && form.fonction && !visibleJobs.length">
+        {{ jobSearch ? 'Aucune correspondance.' : 'Aucune fonction active pour ce niveau.' }}
+      </small>
+      <small *ngIf="form.intitulePoste && !form.codeFonctionMetier">Ancien intitulé · {{form.intitulePoste}}</small>
+      <button type="button" class="link" *ngIf="!agentOnly && form.fonction" [disabled]="loading || !!jobError" (click)="startJob()">+ Ajouter une fonction</button>
+    </div>
+    <ng-container *ngIf="form.fonction !== 'DIRECTEUR_GENERAL'">
+      <label>Département{{ departmentRequired ? ' *' : '' }}
+        <select name="idDepartement" [(ngModel)]="form.idDepartement" [required]="departmentRequired" (ngModelChange)="departmentChange.emit()">
+          <option [ngValue]="undefined">Choisir le département</option>
+          <option *ngFor="let d of departments" [value]="d.id">{{ d.nom }}</option>
+        </select>
+      </label>
+      <label *ngIf="agent || form.fonction === 'CHEF_SERVICE'">Service{{ agent ? ' *' : '' }}
+        <select name="idService" [(ngModel)]="form.idService" [required]="agent" [disabled]="!form.idDepartement" (ngModelChange)="serviceChange.emit()">
+          <option [ngValue]="undefined">{{ form.idDepartement ? 'Choisir le service' : 'Choisir d’abord le département' }}</option>
+          <option *ngFor="let s of services" [value]="s.id">{{ s.nom }}</option>
+        </select>
+        <small class="warning" *ngIf="agent && form.idDepartement && !services.length">Aucun service dans ce département.</small>
+      </label>
+      <label>Agence{{ branchManager ? ' *' : '' }}
+        <select name="idAgence" [(ngModel)]="form.idAgence" [required]="branchManager" [disabled]="!form.idDepartement">
+          <option [ngValue]="undefined">{{ !form.idDepartement ? 'Choisir d’abord le département' : branchManager ? 'Choisir l’agence' : 'Aucune agence' }}</option>
+          <option *ngFor="let a of agencies" [value]="a.id">{{ a.nom }}</option>
+        </select>
+        <small class="warning" *ngIf="branchManager && form.idDepartement && !agencies.length">Rattachez une agence à ce département avant de continuer.</small>
+      </label>
+      <label *ngIf="form.fonction">Supérieur N+1 · {{ superiorLabel }}
+        <select name="idSuperieur" [(ngModel)]="form.idSuperieur" [disabled]="agent && superiors.length <= 1">
+          <option [ngValue]="undefined">Non renseigné</option>
+          <option *ngFor="let s of superiors" [value]="s.id">{{ s.prenom }} {{ s.nom }}</option>
+        </select>
+        <small *ngIf="agent && superiors.length === 1">Chef de service proposé automatiquement.</small>
+        <small *ngIf="agent && superiors.length > 1">Plusieurs chefs disponibles. Choisissez le responsable de référence.</small>
+        <small *ngIf="!superiors.length && (agent ? form.idService : form.idDepartement)">Aucun responsable disponible. Vous pouvez continuer.</small>
+      </label>
+      <label *ngIf="agent">Supérieur N+2 · Directeur du département
+        <select name="idSuperieurSecondaire" [(ngModel)]="form.idSuperieurSecondaire" [disabled]="directors.length <= 1">
+          <option [ngValue]="undefined">Non renseigné</option>
+          <option *ngFor="let d of directors" [value]="d.id">{{ d.prenom }} {{ d.nom }}</option>
+        </select>
+        <small *ngIf="directors.length === 1">Directeur proposé automatiquement.</small>
+        <small *ngIf="form.idDepartement && !directors.length">Aucun directeur disponible. Vous pouvez continuer.</small>
+      </label>
+    </ng-container>
+  </div>
+</fieldset>
+
+<fieldset [disabled]="busy">
+  <legend><span>3</span> Connexion et coordonnées</legend>
+  <div class="fields">
+    <label>Adresse de connexion *
+      <input name="email" type="email" email required minlength="5" maxlength="50" [(ngModel)]="form.email" #login="ngModel" placeholder="prenom.nom@bsic.bf" autocomplete="off">
+      <small [class.warning]="login.invalid && login.touched">{{ login.invalid && login.touched ? 'Saisissez une adresse e-mail valide.' : 'Cette adresse sert d’identifiant de connexion.' }}</small>
+    </label>
+    <label>Téléphone principal *
+      <input name="telephone" type="tel" required pattern=".*\S.*" [(ngModel)]="form.telephone" placeholder="+226 70 00 00 00">
+    </label>
+    <label>E-mail professionnel
+      <input name="emailPro" type="email" email [(ngModel)]="form.emailPro" #professional="ngModel" placeholder="Si différent de l’identifiant">
+      <small class="warning" *ngIf="professional.invalid && professional.touched">Vérifiez l’adresse professionnelle.</small>
+    </label>
+    <label>Poste téléphonique
+      <input name="telephoneFixe" type="tel" [(ngModel)]="form.telephoneFixe">
+    </label>
+    <label>Mobile secondaire
+      <input name="telephoneMobile" type="tel" [(ngModel)]="form.telephoneMobile">
+    </label>
+  </div>
+</fieldset>
+
+<dialog #addJob aria-labelledby="new-job-heading" (cancel)="creating && $event.preventDefault()">
+  <h3 id="new-job-heading">Ajouter une fonction métier</h3>
+  <p>{{ functionLabel(form.fonction) }} · Cette fonction sera disponible pour tous les comptes de ce niveau.</p>
+  <label>Libellé *
+    <input autofocus [(ngModel)]="newJob" [ngModelOptions]="{standalone:true}" maxlength="120" [disabled]="creating"
+      (keydown.enter)="$event.preventDefault(); createJob()" placeholder="Ex. Analyste crédit">
+  </label>
+  <p *ngIf="creationError" role="alert" class="warning">{{ creationError }}</p>
+  <div class="dialog-actions">
+    <button type="button" class="btn btn--outline" [disabled]="creating" (click)="addJob.close()">Annuler</button>
+    <button type="button" class="btn btn--primary" [disabled]="creating || !newJob.trim()" (click)="createJob()">
+      {{ creating ? 'Création…' : 'Créer et sélectionner' }}
+    </button>
+  </div>
+</dialog>

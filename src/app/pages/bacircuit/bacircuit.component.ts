@@ -1,343 +1,201 @@
 import { Component, OnInit } from '@angular/core';
+import { DragBoardDirective, BoardDrop } from '../../shared/drag-board.directive';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
-import { of } from 'rxjs';
-import { switchMap } from 'rxjs/operators';
-
-import {
-  HabilitationsService,
-  BaPlateformeDto,
-  CircuitResponseDto,
-  CircuitRequestDto
-} from '../../services/habilitations.service';
-import { AnnuaireService, BaDepartementDto } from '../../services/annuaire.service';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { catchError, forkJoin, Observable, of } from 'rxjs';
+import { HabilitationsService, BaPlateformeDto, CircuitResponseDto } from '../../services/habilitations.service';
+import { PlateformesService } from '../../services/plateformes.service';
+import { UsersService } from '../../services/users.service';
+import { isAdministrator } from '../../services/administrator.guard';
 import { NotificationService } from '../../services/notification.service';
+import { extractErrorMessage } from '../../shared/error.utils';
 
-export interface CircuitDto {
-  id?: string;
-  code?: string;
-  nomCircuit: string;
-  plateformeId?: string;
-  plateformeNom?: string;
-  etapes: CircuitEtapeDto[];
-  statut: 'ACTIF' | 'INACTIF' | 'EN_CONFIGURATION';
-  actif?: boolean;
-  dateCreation?: string;
-  dateModification?: string;
-  description?: string;
+interface Circuit extends CircuitResponseDto {
+  plateformes: BaPlateformeDto[];
 }
 
-export interface CircuitEtapeDto {
-  id: string;
-  idEtapeDefinition: string;
-  libelle: string;
-  type: 'DEPARTEMENT' | 'SERVICE';
-  ordre: number;
-  nomDepartement?: string;
-  nomService?: string;
+function normaliser(value = ''): string {
+  return (value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 }
 
 @Component({
   selector: 'app-bacircuit',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, RouterLink, DragBoardDirective],
   templateUrl: './bacircuit.component.html',
   styleUrl: './bacircuit.component.scss'
 })
 export class BacircuitComponent implements OnInit {
-  circuits: CircuitDto[] = [];
+  circuits: Circuit[] = [];
   plateformes: BaPlateformeDto[] = [];
-  departements: BaDepartementDto[] = [];
   loading = false;
-  showCreateForm = false;
-  showLinkForm = false;
+  error = '';
+  admin = false;
+  canLink = false;
   searchTerm = '';
   selectedPlateforme = '';
+  statut = '';
+  showLinkForm = false;
+  plateformeId = '';
+  circuitId = '';
+  motif = '';
+  platformSearch = '';
+  circuitSearch = '';
+  linkMessage = '';
+  detachRequested = false;
 
-  circuitForm: {
-    nomCircuit: string;
-    description: string;
-    etapesIds: string[];
-  } = {
-    nomCircuit: '',
-    description: '',
-    etapesIds: []
-  };
-  linkForm: {
-    plateformeId: string;
-    circuitId: string;
-  } = {
-    plateformeId: '',
-    circuitId: ''
-  };
-
-  constructor(
-    private router: Router,
-    private habilitationsService: HabilitationsService,
-    private annuaireService: AnnuaireService,
-    private notificationService: NotificationService
-  ) {}
+  constructor(private api: HabilitationsService, private catalogue: PlateformesService,
+              private users: UsersService, private route: ActivatedRoute, private notifications: NotificationService) {}
 
   ngOnInit(): void {
-    this.loadReferences();
-    this.loadCircuits();
+    this.loadCircuits(this.route.snapshot.queryParamMap.get('affecter') || '');
   }
 
-  goToCreateCircuit(): void {
-    this.router.navigate(['/bacircuit-config']);
-  }
-
-  loadCircuits(): void {
+  loadCircuits(affecter = ''): void {
     this.loading = true;
-    this.habilitationsService.getPlateformes().pipe(
-      switchMap((plateformes) =>
-        this.habilitationsService.getCircuitsV2().pipe(
-          switchMap((circuits) => of(this.mapCircuits(circuits || [], plateformes || [])))
-        )
-      )
-    ).subscribe({
-      next: (circuits) => {
-        this.circuits = circuits;
-        this.loading = false;
-      },
-      error: () => {
-        this.notificationService.showError('Erreur', 'Impossible de charger les circuits');
-        this.loading = false;
-      }
-    });
-  }
-
-  loadReferences(): void {
-    this.habilitationsService.getPlateformes().subscribe({
-      next: (plateformes) => {
-        this.plateformes = plateformes || [];
-      }
-    });
-
-    this.annuaireService.getDepartements().subscribe({
-      next: (departements) => {
-        this.departements = departements || [];
-      }
-    });
-  }
-
-  createCircuit(): void {
-    if (!this.circuitForm.nomCircuit) {
-      this.notificationService.showWarning('Formulaire incomplet', 'Veuillez remplir tous les champs obligatoires');
-      return;
-    }
-
-    const payload: CircuitRequestDto = {
-      libelle: this.circuitForm.nomCircuit,
-      description: this.circuitForm.description,
-      statutCircuit: 'EN_CONFIGURATION',
-      actif: false
-    };
-
-    this.loading = true;
-    this.habilitationsService.createCircuitV2(payload).subscribe({
-      next: () => {
-        this.notificationService.showSuccess('Circuit cree', `Le circuit "${this.circuitForm.nomCircuit}" a ete cree avec succes`);
-        this.resetForm();
-        this.loadCircuits();
-        this.loading = false;
-      },
-      error: (err) => {
-        const message = err?.error?.message || 'Impossible de creer le circuit';
-        this.notificationService.showError('Erreur', message);
-        this.loading = false;
-      }
-    });
-  }
-
-  configureCircuit(circuitId: string): void {
-    this.router.navigate(['/bacircuit-config', circuitId]);
-  }
-
-  viewCircuitDetails(circuitId: string): void {
-    this.router.navigate(['/bacircuit-config', circuitId]);
-  }
-
-  deleteCircuit(circuit: CircuitDto): void {
-    if (!circuit.id) {
-      return;
-    }
-    if (confirm(`Etes-vous sur de vouloir supprimer le circuit "${circuit.nomCircuit}" ?`)) {
-      this.habilitationsService.deleteCircuitV2(circuit.id).subscribe({
-        next: () => {
-          this.notificationService.showSuccess('Circuit supprime', 'Le circuit a ete supprime avec succes');
-          this.loadCircuits();
-        },
-        error: () => this.notificationService.showError('Erreur', 'Impossible de supprimer le circuit')
-      });
-    }
-  }
-
-  toggleCircuitStatus(circuit: CircuitDto): void {
-    if (!circuit.id) {
-      return;
-    }
-    const request$ = circuit.statut === 'ACTIF'
-      ? this.habilitationsService.desactiverCircuitV2(circuit.id)
-      : this.habilitationsService.activerCircuitV2(circuit.id);
-    request$.subscribe({
-      next: () => {
-        this.notificationService.showSuccess('Statut modifie', 'Le statut du circuit a ete mis a jour');
-        this.loadCircuits();
-      },
-      error: (err) => {
-        const message = err?.error?.message || 'Impossible de modifier le statut du circuit';
-        this.notificationService.showError('Erreur', message);
-      }
-    });
-  }
-
-  resetForm(): void {
-    this.circuitForm = {
-      nomCircuit: '',
-      description: '',
-      etapesIds: []
-    };
-    this.showCreateForm = false;
-  }
-
-  get selectedDepartementsOrdered(): BaDepartementDto[] {
-    return this.circuitForm.etapesIds
-      .map((id) => this.departements.find((d) => d.id === id))
-      .filter((d): d is BaDepartementDto => !!d);
-  }
-
-  moveEtapeUp(index: number): void {
-    if (index <= 0) return;
-    const arr = this.circuitForm.etapesIds;
-    [arr[index - 1], arr[index]] = [arr[index], arr[index - 1]];
-  }
-
-  moveEtapeDown(index: number): void {
-    const arr = this.circuitForm.etapesIds;
-    if (index >= arr.length - 1) return;
-    [arr[index + 1], arr[index]] = [arr[index], arr[index + 1]];
-  }
-
-  removeEtapeFromOrder(id?: string): void {
-    if (!id) return;
-    this.circuitForm.etapesIds = this.circuitForm.etapesIds.filter((x) => x !== id);
-  }
-
-  assignCircuitToPlateforme(): void {
-    if (!this.linkForm.plateformeId || !this.linkForm.circuitId) {
-      this.notificationService.showWarning('Formulaire incomplet', 'Selectionnez une plateforme et un circuit.');
-      return;
-    }
-    const plateforme = this.plateformes.find((p) => p.id === this.linkForm.plateformeId);
-    if (!plateforme?.id) {
-      this.notificationService.showError('Erreur', 'Plateforme introuvable.');
-      return;
-    }
-    this.loading = true;
-    this.habilitationsService.updatePlateforme(plateforme.id, {
-      ...plateforme,
-      idCircuit: this.linkForm.circuitId
+    this.error = '';
+    forkJoin({
+      plateformes: this.api.getPlateformes(),
+      circuits: this.api.getCircuitsV2(),
+      droits: this.catalogue.configuration().pipe(catchError(() => of(null))),
+      user: this.users.getUserWithMoreInfo().pipe(catchError(() => of(undefined)))
     }).subscribe({
+      next: ({plateformes, circuits, droits, user}) => {
+        this.admin = isAdministrator(user);
+        this.canLink = !!droits?.gerer && droits.habilitations;
+        this.plateformes = [...plateformes].sort((a,b) => (a.nom || '').localeCompare(b.nom || '', 'fr'));
+        const groups = new Map<string, BaPlateformeDto[]>();
+        for (const p of this.plateformes) {
+          if (!p.idCircuit) continue;
+          const group = groups.get(p.idCircuit) || [];
+          group.push(p);
+          groups.set(p.idCircuit, group);
+        }
+        this.circuits = circuits.map(c => ({...c, plateformes: groups.get(c.id || '') || []}));
+        this.loading = false;
+        if (this.canLink && affecter && this.actifs.some(c => c.id === affecter)) this.openLink(affecter);
+      },
+      error: e => {
+        this.loading = false;
+        this.error = extractErrorMessage(e, 'Impossible de charger les circuits et leurs plateformes.');
+      }
+    });
+  }
+
+  get actifs() {
+    return this.circuits.filter(c => c.statutCircuit === 'ACTIF' && c.actif === true);
+  }
+
+  get filteredCircuits() {
+    const term = normaliser(this.searchTerm);
+    return this.circuits.filter(c =>
+      (!this.statut || c.statutCircuit === this.statut) &&
+      (!this.selectedPlateforme || (this.selectedPlateforme === 'sans'
+        ? !c.plateformes.length : c.plateformes.some(p => p.id === this.selectedPlateforme))) &&
+      (!term || [c.libelle, c.code, ...c.plateformes.flatMap(p => [p.nom, p.code])]
+        .some(value => normaliser(value).includes(term))));
+  }
+
+  clearFilters() {
+    this.searchTerm = this.statut = this.selectedPlateforme = '';
+  }
+
+  get plateforme() { return this.plateformes.find(p => p.id === this.plateformeId); }
+
+  get platformChoices() {
+    const term = normaliser(this.platformSearch);
+    return this.plateformes.filter(p => !term || [p.code,p.nom,p.libelleCircuit].some(v => normaliser(v).includes(term)));
+  }
+
+  get destinations() {
+    const term = normaliser(this.circuitSearch);
+    return this.actifs.filter(c => !term || [c.libelle,c.code].some(v => normaliser(v).includes(term)));
+  }
+
+  selectPlatform(p: BaPlateformeDto) {
+    if (!this.canLink || this.loading || !p.id) return;
+    this.plateformeId = p.id;
+    this.detachRequested = false;
+    this.motif = '';
+    this.linkMessage = 'Choisissez le circuit de destination ou déposez la plateforme dessus.';
+  }
+
+  prepareLink(action: BoardDrop) {
+    if (!this.canLink || this.loading || this.error || action.kind !== 'platform') return;
+    const p = this.plateformes.find(item => item.id === action.item);
+    const c = this.actifs.find(item => item.id === action.target);
+    if (!p?.id || p.version == null || (action.target && !c)) return;
+    if ((p.idCircuit || '') === action.target) {
+      this.notifications.showWarning('Affectation inchangée', 'Cette plateforme est déjà dans cette destination.');
+      return;
+    }
+    if (this.showLinkForm && this.motif.trim() && (this.plateformeId !== p.id || this.circuitId !== action.target)
+        && !confirm('Abandonner le motif en cours pour préparer une autre affectation ?')) return;
+    if (this.plateformeId !== p.id || this.circuitId !== action.target) this.motif = '';
+    this.plateformeId = p.id;
+    this.circuitId = action.target;
+    this.detachRequested = action.target === '';
+    this.showLinkForm = true;
+    this.linkMessage = (p.nom || p.code) + ' · ' + (p.libelleCircuit || 'Sans circuit') + ' → ' + (c?.libelle || 'Retrait du circuit');
+    setTimeout(() => document.getElementById('linkMotif')?.focus());
+  }
+
+  openLink(circuitId = '') {
+    this.platformSearch = this.circuitSearch = this.linkMessage = '';
+    this.detachRequested = false;
+    this.circuitId = circuitId;
+    this.plateformeId = this.motif = '';
+    this.showLinkForm = true;
+    setTimeout(() => document.getElementById('platformSearch')?.focus());
+  }
+
+  get canSave() {
+    const p = this.plateforme;
+    return this.canLink && !this.loading && !!p?.id && p.version != null && !!this.motif.trim()
+      && (p.idCircuit || '') !== this.circuitId && (this.circuitId ? this.actifs.some(c => c.id === this.circuitId) : this.detachRequested);
+  }
+
+  assignCircuitToPlateforme() {
+    const p = this.plateforme;
+    if (!this.canSave || !p?.id || p.version == null) return;
+    if (p.idCircuit && !confirm(this.circuitId
+        ? 'Remplacer le circuit de ' + p.nom + ' pour les nouvelles demandes ?'
+        : 'Détacher ' + p.nom + ' ? Les nouvelles demandes seront bloquées jusqu’à sa réaffectation.')) return;
+    this.perform(this.catalogue.affecterCircuit(p.id, p.version, this.circuitId, this.motif.trim()),
+      this.circuitId ? 'Affectation enregistrée.' : 'Plateforme détachée.');
+  }
+
+  deleteCircuit(c: Circuit) {
+    if (!this.admin || !c.id || c.plateformes.length || this.loading) return;
+    if (confirm('Supprimer le circuit « ' + c.libelle + ' » ?')) {
+      this.perform(this.api.deleteCircuitV2(c.id), 'Circuit supprimé.');
+    }
+  }
+
+  toggleCircuitStatus(c: Circuit) {
+    if (!this.admin || !c.id || this.loading) return;
+    if (c.actif && c.plateformes.length) return;
+    this.perform(c.actif ? this.api.desactiverCircuitV2(c.id) : this.api.activerCircuitV2(c.id),
+      c.actif ? 'Circuit désactivé.' : 'Circuit activé.');
+  }
+
+  private perform(action: Observable<unknown>, message: string) {
+    this.loading = true;
+    action.subscribe({
       next: () => {
-        this.notificationService.showSuccess('Liaison reussie', 'Le circuit a ete assigne a la plateforme.');
-        this.linkForm = { plateformeId: '', circuitId: '' };
+        this.notifications.showSuccess('Circuits', message);
         this.showLinkForm = false;
         this.loadCircuits();
-        this.loading = false;
       },
-      error: (err) => {
-        const message = err?.error?.message || 'Impossible d\'assigner le circuit a la plateforme.';
-        this.notificationService.showError('Erreur', message);
+      error: e => {
         this.loading = false;
+        this.notifications.showError('Opération impossible', extractErrorMessage(e, 'Vérifiez la configuration du circuit.'));
+        if (e.status === 409) {
+          this.showLinkForm = false;
+          this.loadCircuits();
+        }
       }
-    });
-  }
-
-  get filteredCircuits(): CircuitDto[] {
-    let filtered = this.circuits;
-
-    if (this.searchTerm) {
-      filtered = filtered.filter(circuit =>
-        circuit.nomCircuit.toLowerCase().includes(this.searchTerm.toLowerCase()) ||
-        (circuit.plateformeNom || '').toLowerCase().includes(this.searchTerm.toLowerCase())
-      );
-    }
-
-    if (this.selectedPlateforme) {
-      filtered = filtered.filter(circuit => circuit.plateformeId === this.selectedPlateforme);
-    }
-
-    return filtered;
-  }
-
-  get activeCircuitsCount(): number {
-    return this.circuits.filter((c) => c.statut === 'ACTIF').length;
-  }
-
-  getStatutClass(statut: string): string {
-    switch (statut) {
-      case 'ACTIF': return 'status--success';
-      case 'INACTIF': return 'status--error';
-      case 'EN_CONFIGURATION': return 'status--warning';
-      default: return '';
-    }
-  }
-
-  getEtapeCount(circuit: CircuitDto): number {
-    return circuit.etapes.length;
-  }
-
-  getEtapeTargetLabel(etape: CircuitEtapeDto): string {
-    if (etape.type === 'SERVICE') {
-      return etape.nomService || etape.libelle || 'Etape';
-    }
-    return etape.nomDepartement || etape.libelle || 'Etape';
-  }
-
-  toggleEtapeSelection(etapeId: string): void {
-    const index = this.circuitForm.etapesIds.indexOf(etapeId);
-    if (index > -1) {
-      this.circuitForm.etapesIds.splice(index, 1);
-    } else {
-      this.circuitForm.etapesIds.push(etapeId);
-    }
-  }
-
-  goToWorkflow(): void {
-    this.router.navigate(['/bacircuit-workflow']);
-  }
-
-  private mapCircuits(circuits: CircuitResponseDto[], plateformes: BaPlateformeDto[]): CircuitDto[] {
-    const plateformeByCircuit = new Map<string, BaPlateformeDto>();
-    plateformes.forEach((p) => {
-      if (p.idCircuit) {
-        plateformeByCircuit.set(p.idCircuit, p);
-      }
-    });
-
-    return circuits.map((c) => {
-      const plateforme = c.id ? plateformeByCircuit.get(c.id) : undefined;
-      return {
-        id: c.id,
-        code: c.code,
-        nomCircuit: c.libelle || '',
-        plateformeId: plateforme?.id,
-        plateformeNom: plateforme?.nom || 'Non assigne',
-        etapes: (c.etapes || []).map((e) => ({
-          id: e.id || '',
-          idEtapeDefinition: e.departementId || e.serviceId || '',
-          libelle: e.departementLibelle || e.serviceLibelle || 'Etape',
-          type: e.type || (e.serviceId ? 'SERVICE' : 'DEPARTEMENT'),
-          ordre: e.ordre || 0,
-          nomDepartement: e.departementLibelle,
-          nomService: e.serviceLibelle
-        })),
-        statut: c.statutCircuit || (c.actif ? 'ACTIF' : 'INACTIF'),
-        actif: c.actif,
-        description: c.description
-      };
     });
   }
 }

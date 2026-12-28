@@ -1,0 +1,153 @@
+<main class="hub">
+  <header class="hero">
+    <div><span class="eyebrow">Ressources humaines</span><h1>Mes autorisations</h1>
+    <p>Sorties et absences · Horaires de Ouagadougou</p></div>
+    <button *ngIf="view!=='verify'" class="gold" (click)="tab('create')">＋ Nouvelle demande</button>
+    <a *ngIf="view==='verify'" routerLink="/mes-autorisations">Mes demandes</a>
+  </header>
+  <nav *ngIf="view!=='verify'" aria-label="Gestion des autorisations">
+    <button [class.active]="view==='mine'" (click)="tab('mine')">Mes demandes</button>
+    <button [class.active]="view==='pending'" (click)="tab('pending')">À valider <b>{{pending.length}}</b></button>
+    <button [class.active]="view==='calendar'" (click)="tab('calendar')">Calendrier</button>
+    <button *ngIf="options?.reporting" [class.active]="view==='report'" (click)="tab('report')">Pilotage RH</button>
+    <button [class.active]="view==='alerts'" (click)="tab('alerts')">Notifications <b *ngIf="unread">{{unread}}</b></button>
+    <button *ngIf="options?.admin" [class.active]="view==='rules'" (click)="tab('rules')">Paramètres</button>
+  </nav>
+  <p *ngIf="error" role="alert" class="error">{{error}} <button *ngIf="!options && view!=='verify'" (click)="loadOptions()">Réessayer</button></p>
+  <p *ngIf="success" role="status" class="success">{{success}} <button *ngIf="latest" (click)="pdf(latest)">Télécharger la fiche mise à jour</button></p>
+  <article *ngIf="verification as v">
+    <h2>Vérification du document</h2><strong>{{label(v.type)}} · {{v.agent}}</strong>
+    <p>{{v.id}} · {{v.debut | date:'dd/MM/yyyy'}} au {{v.fin | date:'dd/MM/yyyy'}}</p>
+    <span class="state" [attr.data-state]="v.statut">{{label(v.statut)}}</span>
+    <p *ngIf="v.decision">Décision du {{v.decision | date:'dd/MM/yyyy à HH:mm':'UTC'}}</p>
+    <p *ngIf="v.statut!=='VALIDEE'">Ce document ne vaut pas autorisation.</p>
+  </article>
+
+  <div class="split" *ngIf="view==='create'">
+    <article>
+      <h2>{{origin?'Corriger la demande':'Nouvelle demande'}}</h2>
+      <p *ngIf="origin">La version {{origin}} reste archivée. Joignez de nouveau les pièces nécessaires. La nouvelle version repassera par toutes les étapes.</p>
+      <fieldset [disabled]="busy">
+        <div class="switch"><button [disabled]="!!origin" [class.active]="family==='SORTIE'" (click)="family!=='SORTIE'&&reset('SORTIE')">Sortie</button>
+          <button [disabled]="!!origin" [class.active]="family==='ABSENCE'" (click)="family!=='ABSENCE'&&reset('ABSENCE')">Absence</button></div>
+        <div class="grid">
+          <label>Catégorie<select [(ngModel)]="category"><option *ngFor="let c of categories" [value]="c.code">{{c.libelle}}</option></select></label>
+          <label>{{family==='SORTIE'?'Date de sortie':'Début'}}<input type="date" [min]="today" [(ngModel)]="start" (ngModelChange)="dates()"></label>
+          <ng-container *ngIf="family==='SORTIE';else absence">
+            <label>Départ prévu<input type="time" [(ngModel)]="departure"></label>
+            <label>Retour prévu<input type="time" [(ngModel)]="arrival"></label>
+            <label>Structure<select [(ngModel)]="structure" (ngModelChange)="structureId=defaults[structure]||''">
+              <option *ngFor="let s of structureNames | keyvalue" [value]="s.key">{{s.value}}</option></select></label>
+            <label>{{structureNames[structure]}}<select [(ngModel)]="structureId"><option value="">Sélectionner</option>
+              <option *ngFor="let item of structures[structure]" [value]="item.id">{{item.nom}}</option></select></label>
+          </ng-container>
+          <ng-template #absence>
+            <label>Durée<select [(ngModel)]="portion" (ngModelChange)="dates()"><option value="JOURNEE">Journée(s) entière(s)</option><option value="MATIN">Matin · avant 12 h</option><option value="APRES_MIDI">Après-midi · dès 12 h</option></select></label>
+            <label>Fin incluse<input type="date" [min]="start||today" [disabled]="portion!=='JOURNEE'" [(ngModel)]="end" (ngModelChange)="dates()"></label>
+            <label class="wide">Intérimaire<select [(ngModel)]="substitute"><option value="">Sans intérimaire</option>
+              <option *ngFor="let a of options?.collegues" [value]="a.id">{{a.nom}}</option></select></label>
+          </ng-template>
+        </div>
+        <div class="summary">
+          <strong *ngIf="family==='SORTIE'">{{minutes?hours(minutes):'Précisez les horaires de sortie'}}</strong>
+          <span *ngIf="family==='ABSENCE'"><strong>{{days | number:'1.0-1'}} j calendaires</strong> · {{working===undefined?'—':working}} j ouvrés
+            <small>Calendrier RH de l’agent ou, à défaut, du lundi au vendredi.</small>
+            <small *ngIf="workingError">Calcul indisponible. Vérifiez les dates et la limite de 366 jours.</small></span>
+          <small *ngIf="selected?.quota">Quota annuel de {{selected?.quota}} {{family==='SORTIE'?'h':'jours calendaires'}} pour cette catégorie.</small>
+        </div>
+        <label>Motif<textarea rows="3" maxlength="1000" [(ngModel)]="reason"></textarea></label>
+        <label class="drop" [class.hover]="dragging" (dragover)="$event.preventDefault();dragging=true" (dragleave)="dragging=false"
+          (drop)="$event.preventDefault();choose($event.dataTransfer?.files?.[0])">
+          <strong>{{fileName||'Déposez un justificatif ou cliquez pour le choisir'}}</strong>
+          <small>{{selected?.obligatoire?'Obligatoire':'Facultatif'}} · PDF, JPEG ou PNG · 2 Mo maximum</small>
+          <input #fileInput type="file" accept=".pdf,.jpg,.jpeg,.png" (change)="choose(fileInput.files?.[0]);fileInput.value=''">
+        </label>
+        <button *ngIf="fileName" (click)="choose()">Retirer le fichier</button>
+        <div class="actions"><button class="primary" [disabled]="!valid||busy" (click)="create()">{{busy?'Envoi…':'Transmettre la demande'}}</button>
+          <button (click)="reset(family);tab('mine')">Annuler</button></div>
+      </fieldset>
+    </article>
+    <article><h2>Parcours de validation</h2>
+      <button *ngIf="!circuit" (click)="preview()">Actualiser le circuit</button>
+      <app-rh-circuit [circuit]="circuit" [apercu]="true" [peutConfigurer]="!!options?.admin" [actualisationDisponible]="true" (actualiser)="preview()"></app-rh-circuit>
+      <p>Chaque approbation ajoute une signature à votre fiche. Seule la décision finale autorise le départ.</p>
+    </article>
+  </div>
+
+  <article *ngIf="view==='mine'||view==='pending'">
+    <div class="bar"><h2>{{view==='mine'?'Mes demandes':'Demandes à valider'}}</h2><button (click)="reload()" [disabled]="loading||busy">Actualiser</button></div>
+    <div *ngIf="view==='mine'&&!loading" class="summary">Absences approuvées en {{today.slice(0,4)}} · <strong>{{annualDays}} j calendaires</strong></div>
+    <div class="filters"><input type="search" aria-label="Rechercher" placeholder="Agent, motif, référence…" [(ngModel)]="query">
+      <select aria-label="Type" [(ngModel)]="kind"><option value="">Toutes les demandes</option><option value="SORTIE">Sorties</option><option value="ABSENCE">Absences</option></select>
+      <select aria-label="Statut" *ngIf="view==='mine'" [(ngModel)]="status"><option value="">Tous les statuts</option><option *ngFor="let s of ['EN_ATTENTE','A_CORRIGER','VALIDEE','REJETEE','ANNULEE']" [value]="s">{{label(s)}}</option></select></div>
+    <p *ngIf="loading" role="status">Chargement…</p>
+    <div class="empty" *ngIf="!loading&&!filtered.length">{{view==='pending'?'Aucune décision en attente pour cette sélection.':'Aucune demande pour cette sélection.'}}</div>
+    <section *ngFor="let d of filtered" class="record">
+      <button class="row" [attr.aria-expanded]="focus===d" (click)="open(d)">
+        <span><strong>{{view==='pending'?d.nomCompletDemandeur:label(d.famille)}}</strong><small>{{view==='pending'?label(d.famille)+' · ':''}}{{d.presence?.libelle||d.id}}</small></span>
+        <span>{{date(d) | date:'dd/MM/yyyy'}}<ng-container *ngIf="d.dateFin && d.dateFin!==d.dateDebut"> au {{d.dateFin | date:'dd/MM/yyyy'}}</ng-container>
+          <small>{{d.famille==='SORTIE'?(d.presence?.depart?clock(d.presence?.depart)+' – '+clock(d.presence?.retourPrevu):'Horaires non renseignés'):d.nombreJours+' j · '+label(d.presence?.portion)}}</small></span>
+        <span class="state" [attr.data-state]="d.statutValidation">{{corrected(d)?'Version remplacée':label(d.statutValidation)}}</span>
+        <span>{{focus===d?'Fermer −':'Détails +'}}</span>
+      </button>
+      <span class="warn" *ngIf="late(d)">{{d.presence?.retourEffectif?'Retour tardif':'Retour en retard'}}</span>
+      <button class="primary" *ngIf="view==='mine'&&canReturn(d)" [disabled]="busy" (click)="returned(d)">Je suis de retour</button>
+      <div class="detail" *ngIf="focus===d">
+        <small>Référence {{d.id}}</small><p>{{d.motif}}</p>
+        <p *ngIf="d.dateSortie">{{d.typeStructure}} · {{d.typeStructure==='DIRECTION'?d.nomDirection:d.typeStructure==='SERVICE'?d.nomService:d.nomAgence}}</p>
+        <p *ngIf="d.presence as p">
+          <span *ngIf="p.origine">Version précédente {{p.origine}} · </span>
+          <span *ngIf="d.dateDebut">{{p.joursOuvres}} j ouvrés </span>
+          <span *ngIf="p.interimaire">· Intérimaire {{p.interimaire}}</span>
+          <span *ngIf="p.retourEffectif">Retour enregistré le {{p.retourEffectif | date:'dd/MM/yyyy à HH:mm':'UTC'}}</span>
+        </p>
+        <app-rh-circuit [circuit]="d.circuit"></app-rh-circuit>
+        <p *ngIf="d.commentaireValidation">{{d.commentaireValidation}}</p>
+        <div class="actions">
+          <button (click)="pdf(d)">{{d.statutValidation==='VALIDEE'?'Acte signé':'Fiche PDF'}}</button>
+          <button *ngIf="d.presence?.piece" (click)="piece(d)">Justificatif</button>
+          <button *ngIf="view==='mine'&&d.statutValidation==='EN_ATTENTE'" [disabled]="busy" (click)="cancel(d)">Annuler la demande</button>
+          <button class="primary" *ngIf="view==='mine'&&d.statutValidation==='A_CORRIGER'&&!corrected(d)" (click)="amend(d)">Corriger la demande</button>
+          <ng-container *ngIf="view==='pending'&&d.circuit?.peutDecider">
+            <button class="primary" [disabled]="busy" (click)="signing=d;decision=undefined">Signer et approuver</button>
+            <button [disabled]="busy" (click)="decision='correction';comment=''">Renvoyer pour correction</button>
+            <button class="danger" [disabled]="busy" (click)="decision='reject';comment=''">Refuser</button>
+          </ng-container>
+        </div>
+        <div *ngIf="decision"><label>{{decision==='reject'?'Motif du refus':'Corrections demandées'}}<textarea maxlength="500" [(ngModel)]="comment"></textarea></label>
+          <button [disabled]="busy||!comment.trim()" (click)="decide(d)">{{decision==='reject'?'Confirmer le refus':'Envoyer au demandeur'}}</button>
+          <button (click)="decision=undefined">Annuler</button></div>
+      </div>
+    </section>
+  </article>
+  <app-visa-validation *ngIf="signing as d" [busy]="busy" [summary]="d.nomCompletDemandeur+' · '+label(d.famille)+' · '+date(d)"
+    (cancelVisa)="signing=undefined" (confirmVisa)="approve(d,$event)"></app-visa-validation>
+
+  <app-rh-agenda *ngIf="view==='calendar'||view==='report'" [report]="view==='report'"></app-rh-agenda>
+  <article *ngIf="view==='alerts'">
+    <div class="bar"><h2>Notifications et relances</h2><button [disabled]="!unread" (click)="mark()">Tout marquer comme lu</button></div>
+    <p *ngIf="!notices.length">Aucune notification.</p>
+    <button class="notice" *ngFor="let n of notices" [class.fresh]="!n.lue" (click)="follow(n)">
+      <strong>{{label(n.famille)}} · {{n.texte}}</strong><small>{{n.cree_le | date:'dd/MM/yyyy HH:mm':'UTC'}} · {{n.dossier}}</small>
+    </button>
+  </article>
+  <div class="split" *ngIf="view==='rules'&&options?.admin">
+    <article><h2>Catégories et règles RH</h2>
+      <button class="notice" *ngFor="let c of options?.categories" (click)="editRule(c)">
+        <strong>{{label(c.famille)}} · {{c.libelle}} {{c.active?'':'(inactive)'}}</strong>
+        <small>{{c.obligatoire?'Justificatif obligatoire':'Justificatif facultatif'}} · Relance {{c.delai}} h · {{c.quota||'Sans quota'}} {{c.quota?(c.famille==='SORTIE'?'h':'j'):''}}</small>
+      </button>
+    </article>
+    <article><h2>{{editing?'Modifier la catégorie':'Ajouter une catégorie'}}</h2>
+      <label>Type<select [(ngModel)]="rule.famille" [disabled]="editing"><option value="ABSENCE">Absence</option><option value="SORTIE">Sortie</option></select></label>
+      <label>Code unique en majuscules<input [(ngModel)]="rule.code" [disabled]="editing" maxlength="40"></label>
+      <label>Libellé<input [(ngModel)]="rule.libelle" maxlength="80"></label>
+      <label>Quota annuel en {{rule.famille==='SORTIE'?'heures':'jours calendaires'}} (facultatif)<input type="number" min=".5" step=".5" [(ngModel)]="rule.quota"></label>
+      <label>Relance en heures<input type="number" min="1" max="8760" [(ngModel)]="rule.delai"></label>
+      <small>Le délai du circuit est prioritaire lorsqu’il est défini. Les changements concernent les prochaines demandes.</small>
+      <label class="check"><input type="checkbox" [(ngModel)]="rule.obligatoire"> Justificatif obligatoire</label>
+      <label class="check"><input type="checkbox" [(ngModel)]="rule.active"> Catégorie active</label>
+      <div class="actions"><button class="primary" [disabled]="busy||!rule.libelle||!rule.code" (click)="saveRule()">Enregistrer</button><button (click)="editing=false;rule=blankRule()">Nouveau</button></div>
+    </article>
+  </div>
+</main>

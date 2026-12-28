@@ -28,3 +28,14 @@ h2 { font-size: 1.2rem; margin: 0 0 16px; }
 .remove-panel { border-top: 1px solid #e3e9f0; padding-top: 18px; margin-top: 20px; font-size: .9rem; line-height: 1.6; }
 .danger { color: #a52f2a; }
 @media (max-width: 800px) { .signature-layout { grid-template-columns: 1fr; } .signature-card, .help-card { padding: 20px; } }
+
+.role { display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; color:#304760; margin:0 0 12px; }
+.low-resolution { background:#fff4da; color:#704308; padding:10px; border-radius:8px; font-size:.88rem; }
+.compact {
+  .signature-layout { display:block; }
+  .signature-card { padding:0; border:none; box-shadow:none; }
+  .preview { min-height:104px; padding:10px; }
+  .preview img { max-height:108px; }
+  .upload-zone { padding:10px; margin:10px 0; }
+  .metadata { margin:6px 0; overflow-wrap:anywhere; }
+}
